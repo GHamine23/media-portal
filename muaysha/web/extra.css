@@ -1,0 +1,23 @@
+.nb.bell{position:relative}
+.nb.bell .dot{position:absolute;top:6px;inset-inline-end:2px;min-width:17px;height:17px;border-radius:9px;background:#c70e3a;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.fld{gap:10px}
+.fi{flex:1;min-width:0;border:0;border-radius:8px;background:var(--fill);padding:8px 10px;font-size:16px;min-height:36px;color:var(--l1);outline:none}
+.fi:focus{box-shadow:0 0 0 2px var(--ac)}
+select.fi{appearance:auto}
+.calnav{display:flex;align-items:center;justify-content:space-between;margin-top:-10px}
+.calnav b{font-size:18px;font-weight:700}
+.daybtn{display:block;width:100%;text-align:start;border:0;background:none;font:inherit;font-size:13px;color:var(--l2);padding:0 16px 6px;min-height:28px}
+.daybtn.today{color:var(--ac);font-weight:700}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;background:var(--card);border-radius:12px;padding:8px}
+.month .mh{text-align:center;font-size:12px;color:var(--l2);padding:4px 0}
+.mday{border:0;background:none;aspect-ratio:1/1;min-height:44px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:17px;position:relative}
+.mday i{width:6px;height:6px;border-radius:3px;background:var(--ac);font-style:normal;font-size:10px;line-height:1;color:var(--ac)}
+.mday i:not(:empty){width:auto;height:auto;background:none;font-weight:700}
+.mday.today span{color:var(--ac);font-weight:800}
+.mday.sel{background:var(--ac)}.mday.sel span,.mday.sel i{color:#fff}.mday.sel i:empty{background:#fff}
+.axh{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:none;padding:0;margin:0 0 4px;font:inherit;font-size:16px;font-weight:700;color:var(--acInk);min-height:32px;text-align:start}
+.axh svg{width:18px;height:18px}
+.np{display:block;width:100%;border:0;background:none;text-align:start;padding:4px 0 8px;font:inherit;font-size:17px;line-height:1.75;color:var(--l1);border-radius:8px}
+.np:active,.nbtn:active{background:var(--fill)}
+.np .dt{display:block;font-size:13px;color:var(--l2);line-height:1.4}
+.nbtn{display:block;width:100%;border:0;background:none;text-align:start;font:inherit;color:var(--l1)}
