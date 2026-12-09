@@ -136,6 +136,7 @@ kbd{font-family:var(--fn);font-size:11px;line-height:1;padding:3px 6px;border-ra
 .card.flat{box-shadow:none;border:1px solid var(--line)}
 .card-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .card-h h2,.card-h h3{flex:1}
+@media (max-width:640px){.card-h{flex-wrap:wrap;row-gap:6px}.card-h>h2,.card-h>h3{min-width:max-content}.card-h>.btn{flex-shrink:0}}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 11px;font-size:13px;line-height:1.5;background:var(--sunken);color:var(--ink2);white-space:nowrap}
 .pill svg{width:14px;height:14px}
 .pill.ok{background:var(--ok-t);color:var(--ok)}.pill.warn{background:var(--warn-t);color:var(--warn)}.pill.bad{background:var(--bad-t);color:var(--bad)}.pill.brand{background:var(--brand-t);color:var(--brand-ink)}
@@ -680,6 +681,7 @@ button.dk-note:hover{filter:brightness(.97)}
 .al.k-del .tx>div:first-child{color:var(--bad)}
 @media (max-width:640px){.al{padding:12px 14px}.al-day{padding:12px 14px 4px}}
 .dragghost[data-when]::after{content:attr(data-when);display:block;margin-top:4px;font-size:12px;color:var(--brand-ink);font-family:var(--fn)}
+@media (max-width:640px){.li.acc{flex-wrap:wrap;row-gap:8px}.li.acc>.tx{flex:1 1 calc(100% - 64px)}.li.acc>[data-act=acc-edit]{margin-inline-start:auto}}
 @media (max-width:640px){.li.botrow{flex-wrap:wrap}.li.botrow>.btn.pri{width:100%;white-space:normal;text-align:center}.li.botrow>.tx{flex:1 1 calc(100% - 64px)}.li.botrow>.sw{margin-inline-start:auto}}
 
 /* ============ الجوال: أبسط وأكثر عملية ============ */
