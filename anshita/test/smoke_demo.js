@@ -31,6 +31,11 @@ const VIEWPORTS = [['desk', 1280, 860], ['mob', 390, 844]];
           const st = await p.evaluate(() => ({ main: (document.querySelector('main') || document.body).innerText.trim().length, sw: document.documentElement.scrollWidth, iw: innerWidth }));
           ok(st.main > 20, `${vn}/${theme}/${who}${hash} يُرسم`);
           if (vn === 'mob') ok(st.sw <= st.iw + 1, `${vn}/${theme}/${who}${hash} بلا تمرير أفقي (${st.sw}/${st.iw})`);
+          if (vn === 'mob') {   // الشريط العلوي لا يتمدد في الصفحات القصيرة، وعناوين أنشطة التقويم ظاهرة
+            const m = await p.evaluate(() => ({ top: (document.querySelector('.topbar') || {}).offsetHeight || 0, cut: [...document.querySelectorAll('.calrow .ellip')].filter(e => e.offsetWidth < 40).length }));
+            ok(m.top > 0 && m.top < 90, `${vn}/${theme}/${who}${hash} ارتفاع الشريط العلوي (${m.top})`);
+            if (m.cut) ok(false, `${vn}/${theme}/${who}${hash} ${m.cut} من عناوين التقويم لا تظهر`);
+          }
           await p.screenshot({ path: path.join(outDir, `${vn}-${theme}-${who}-${hash.slice(1).replace(/\W+/g, '_') || 'home'}.png`) });
         }
         await p.evaluate(() => logout()); await p.waitForTimeout(500);

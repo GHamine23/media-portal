@@ -52,7 +52,10 @@ def demo(outp, fonts_dir, sem2):
     shim = rd(os.path.join(ROOT, 'v6', 'gas', 'shim.js'))
     ext = rd(os.path.join(A, 'test', 'shim_ext.js'))
     gs = rd(os.path.join(A, 'server', 'Code.gs'))
-    sem = rd(sem2) if sem2 and os.path.exists(sem2) else '{}'
+    if sem2 and os.path.exists(sem2): sem = rd(sem2)
+    else:   # بلا ملف جداول: جدول الاختبار لكل المسارات، فتُفحص الصفحات ممتلئة لا فارغة
+        days = json.loads(rd(os.path.join(A, 'test', 'fixtures', 'sem2_judhoor.json')))
+        sem = json.dumps({t: days for t in ('sanabel', 'budhoor', 'judhoor', 'ishraq', 'ithmar2', 'ithmar3')}, ensure_ascii=False)
     bundle = ('<script>' + shim.replace('</script', '<\\/script') + '</script>\n<script>' + ext + '</script>\n'
               '<script>window.GAS_SRC=' + json.dumps(gs, ensure_ascii=False).replace('</', '<\\/') + ';window.SEM2=' + sem + ';</script>\n'
               '<script>' + rd(os.path.join(A, 'web', 'demo.js')) + '</script>')
