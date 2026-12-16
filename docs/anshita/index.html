@@ -118,7 +118,7 @@ kbd{font-family:var(--fn);font-size:11px;line-height:1;padding:3px 6px;border-ra
 .demo-bar button{text-decoration:underline;color:inherit}
 
 @media (max-width:1000px){
-  .app{grid-template-columns:1fr}
+  .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}   /* الشريط العلوي بارتفاعه، ولا يتمدد حين تقصر الصفحة */
   .side{display:none}
   .topbar{display:flex;position:sticky;top:0;z-index:25;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:color-mix(in srgb,var(--canvas) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
   .topbar img{height:32px;width:auto}
@@ -542,7 +542,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .calrow:last-child{border-bottom:0}
 .calrow .d{font-size:13.5px;color:var(--ink2);line-height:1.35}
 .calrow .d b{display:block;font-family:var(--fd);font-weight:500;color:var(--ink1);font-size:14.5px}
-@media (max-width:640px){.calrow{grid-template-columns:28px minmax(0,1fr);}.calrow .d{grid-column:2}.calrow .st{grid-column:2}}
+@media (max-width:640px){.calrow{grid-template-columns:28px minmax(0,1fr);}.calrow .d,.calrow>.row,.calrow .st{grid-column:2}.calrow{row-gap:6px}.calrow .st{justify-self:start}}
 
 /* تليجرام */
 .tgmsg{background:#e7f4e1;color:#14231a;border-radius:16px 16px 4px 16px;padding:10px 13px;font-size:14.5px;line-height:1.6;white-space:pre-wrap;max-width:360px;box-shadow:0 1px 1px rgba(0,0,0,.08);font-family:-apple-system,'Segoe UI',Tahoma,sans-serif}
