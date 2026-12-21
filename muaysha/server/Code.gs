@@ -5,7 +5,7 @@
  * التجهيز: خصائص السكربت BOT_TOKEN و ADMIN_IDS، ثم setup() مرة واحدة، ثم النشر تطبيق ويب
  * (يُنفَّذ باسمك، ويصل إليه أي أحد)، ثم setup() مرة ثانية ليضبط زر البوت على رابط النشر.
  */
-var VERSION = '2.1.0';
+var VERSION = '2.2.0';
 var TZ = 'Asia/Riyadh';
 var DAY = 864e5;
 var DN = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -57,6 +57,10 @@ function hex_(bytes) { return bytes.map(function (b) { var v = (b < 0 ? b + 256 
 function sign_(tgId) { return hex_(Utilities.computeHmacSha256Signature(Utilities.newBlob(String(tgId)).getBytes(), Utilities.newBlob(prop_('KEY_SECRET')).getBytes())).slice(0, 32); }
 function keyFor_(tgId) { return tgId + '.' + sign_(tgId); }
 function linkFor_(tgId) { return siteUrl_() + '?k=' + keyFor_(tgId); }
+/* رابط تسجيل الطلاب لكل مجموعة: يُشتق من المفتاح السري فلا يُخزَّن */
+function joinCode_(gid) { return sign_('join:' + gid).slice(0, 10); }
+function botUser_() { var p = props_(), u = p.getProperty('BOT_USER'); if (!u) { var me = tg_('getMe', {}); u = me && me.username || ''; if (u) p.setProperty('BOT_USER', u); } return u; }
+function joinUrl_(gid) { var u = botUser_(); return u ? 'https://t.me/' + u + '?start=j' + gid + '_' + joinCode_(gid) : ''; }
 function tgIdFromKey_(k) { var m = String(k || '').match(/^(\d+)\.([0-9a-f]{32})$/); if (!m || sign_(m[1]) !== m[2]) throw new Error('الرابط غير صالح. افتح التطبيق من زر البوت.'); return Number(m[1]); }
 function userByTg_(db, tgId) { return db.users.filter(function (u) { return u.tgId === tgId; })[0]; }
 function ensureAdmin_(db, tgId, name, tg) {
@@ -107,8 +111,8 @@ function fmt_(d) { var s = Utilities.formatDate(d, TZ, 'yyyy-MM-dd HH mm u'); va
 var API = {
   boot: function (db, me) {
     var adm = isAdmin_(me), gs = myGroups_(db, me);
-    return { me: pubUser_(me, true), sem: db.sem, cats: db.cats, fields: db.fields, v: VERSION,
-      groups: db.groups.filter(function (g) { return adm || gs.indexOf(g.id) >= 0; }),
+    return { me: pubUser_(me, true), sem: db.sem, bot: adm ? { texts: Object.keys(TEXTS).map(function (k) { return { k: k, t: TEXTS[k].t, d: TEXTS[k].v, v: db.texts && db.texts[k] != null ? db.texts[k] : TEXTS[k].v }; }), cfg: cfg_(db) } : null, cfg: cfg_(db), cats: db.cats, fields: db.fields, v: VERSION,
+      groups: db.groups.filter(function (g) { return adm || gs.indexOf(g.id) >= 0; }).map(function (g) { var c = JSON.parse(JSON.stringify(g)); c.join = joinUrl_(g.id); return c; }),
       users: db.users.map(function (u) { return pubUser_(u, adm || u.id === me.id); }),
       students: db.students.filter(function (s) { return adm || gs.indexOf(s.group) >= 0; }).map(pub_),
       notifs: db.notifs.filter(function (n) { return adm || n.to === 'all' || n.to === me.id; }) };
@@ -130,7 +134,7 @@ var API = {
   saveMe: function (db, me, o) { ['name', 'remind'].forEach(function (k) { if (o && o[k] != null) me[k] = o[k]; }); return true; },
   saveFields: function (db, me, cats, fields) { adm_(me); db.cats = cats; db.fields = fields; return true; },
   saveSem: function (db, me, sem) { adm_(me); db.sem = String(sem || ''); return true; },
-  saveGroup: function (db, me, g) { adm_(me); var o = db.groups.filter(function (x) { return x.id === g.id; })[0]; if (o) { o.name = g.name; o.mentor = g.mentor || null; } else db.groups.push({ id: g.id || uid_('g'), name: g.name, mentor: g.mentor || null }); return true; },
+  saveGroup: function (db, me, g) { adm_(me); var o = db.groups.filter(function (x) { return x.id === g.id; })[0]; if (o) { o.name = g.name; o.mentor = g.mentor || null; delete o.join; } else db.groups.push({ id: g.id || uid_('g'), name: g.name, mentor: g.mentor || null }); return true; },
   delGroup: function (db, me, id) { adm_(me); if (db.students.some(function (s) { return s.group === id; })) throw new Error('انقل طلاب المجموعة أو احذفهم أولًا'); db.groups = db.groups.filter(function (x) { return x.id !== id; }); return true; },
   saveUser: function (db, me, u) {
     adm_(me); var o = db.users.filter(function (x) { return x.id === u.id; })[0];
@@ -143,16 +147,18 @@ var API = {
   importRows: function (db, me, kind, rows) { adm_(me); return importRows_(db, kind, rows); },
   sendNotif: function (db, me, n) {
     adm_(me); n.id = n.id || uid_('t'); n.by = me.name; n.at = new Date().toISOString(); n.read = []; db.notifs.push(n);
-    db.users.filter(function (u) { return u.role === 'mentor' && u.tgId && (n.to === 'all' || n.to === u.id); }).forEach(function (u) { tgSend_(u.tgId, 'تنبيه من ' + me.name + ':\n\n' + n.text, openKb_(u.tgId)); });
+    db.users.filter(function (u) { return u.role === 'mentor' && u.tgId && (n.to === 'all' || n.to === u.id); }).forEach(function (u) { tgSend_(u.tgId, '📣 <b>تنبيه من ' + h_(me.name) + '</b>\n\n' + h_(n.text), openKb_(u.tgId)); });
     return true;
   },
   readNotifs: function (db, me, ids) { db.notifs.forEach(function (n) { if (ids.indexOf(n.id) >= 0) { n.read = n.read || []; if (n.read.indexOf(me.id) < 0) n.read.push(me.id); } }); return true; },
-  exportSheet: function (db, me) { adm_(me); return exportSheet_(db); }
+  exportSheet: function (db, me) { adm_(me); return exportSheet_(db); },
+  saveBot: function (db, me, texts, cfg) { adm_(me); db.texts = {}; Object.keys(TEXTS).forEach(function (k) { if (texts && texts[k] != null && texts[k] !== TEXTS[k].v) db.texts[k] = String(texts[k]); }); db.cfg = {}; Object.keys(CFG).forEach(function (k) { if (cfg && cfg[k] != null) db.cfg[k] = typeof CFG[k] === 'boolean' ? !!cfg[k] : Number(cfg[k]); }); return true; },
+  testBot: function (db, me, key) { adm_(me); var v = { 'الاسم': h_(me.name), 'الطالب': '<b>طالب للتجربة</b>', 'المجموعة': 'مجموعة للتجربة', 'الموعد': fmt_(new Date()), 'الأيام': 15, 'الهدف': cfg_(db).weekGoal }; tgSend_(me.tgId, '🧪 تجربة نص: ' + h_(TEXTS[key].t) + '\n\n' + T_(db, key, v)); return true; }
 };
 function setRole_(db, u, role) {
   var was = u.role; u.role = role;
-  if (role === 'mentor' && was !== 'mentor' && u.tgId) { tgSend_(u.tgId, 'تمت الموافقة على دخولك مربيًا في «المعايشة التربوية». افتح التطبيق من الزر.', openKb_(u.tgId)); setMenu_(u.tgId); }
-  if (role === 'admin' && u.tgId) { adminCmds_(u.tgId); tgSend_(u.tgId, 'أصبحت مسؤولًا في «المعايشة التربوية». افتح التطبيق من الزر.', openKb_(u.tgId)); setMenu_(u.tgId); }
+  if (role === 'mentor' && was !== 'mentor' && u.tgId) { tgSend_(u.tgId, T_(db, 'approved', { 'الاسم': h_(u.name) }), mainKb_(u)); setMenu_(u.tgId); }
+  if (role === 'admin' && u.tgId) { adminCmds_(u.tgId); tgSend_(u.tgId, 'أصبحت مسؤولًا في <b>المعايشة التربوية</b>.', mainKb_(u)); setMenu_(u.tgId); }
 }
 
 /* رفع القوائم: كل صف مصفوفة نصوص.
@@ -191,25 +197,57 @@ function importRows_(db, kind, rows) {
 }
 
 /* ================= البوت ================= */
+/* نصوص البوت وإعداداته: يعدّلها المسؤول من التطبيق.
+ * في النصوص: {اسم} يُستبدل بقيمته، و*نص* يصير عريضًا. */
+var TEXTS = {
+  welcome: { t: 'رسالة الترحيب للمربي والمسؤول', v: 'السلام عليكم ورحمة الله يا {الاسم}،\nأهلًا بك في *المعايشة التربوية*.\n\nافتح التطبيق من زر «📱 فتح المعايشة» أسفل المحادثة، واستعمل الأزرار الأخرى لترى مواعيدك وحصيلة أسبوعك دون فتح التطبيق.' },
+  pending: { t: 'الرد على من يطلب الدخول', v: 'السلام عليكم ورحمة الله يا {الاسم}،\nوصل طلب دخولك إلى مسؤول المسار، وستصلك رسالة هنا عند الموافقة إن شاء الله.' },
+  approved: { t: 'رسالة الموافقة على المربي', v: 'تمت الموافقة على دخولك مربيًا في *المعايشة التربوية*، بارك الله فيك.\n\nافتح التطبيق من زر «📱 فتح المعايشة» أسفل المحادثة.' },
+  remindDay: { t: 'التذكير قبل اللقاء بيوم', v: '⏰ *تذكير*\nلقاؤك الفردي مع {الطالب} غدًا، {الموعد}.' },
+  remindMorning: { t: 'التذكير صباح يوم اللقاء', v: '⏰ *تذكير*\nاليوم لقاؤك الفردي مع {الطالب}، {الموعد}.' },
+  remindHour: { t: 'التذكير قبل اللقاء بساعة', v: '⏰ *تذكير*\nبعد أقل من ساعة لقاؤك الفردي مع {الطالب}، {الموعد}.' },
+  late: { t: 'التنبيه الشديد عن الطالب المنقطع', v: '🔴 *تنبيه مهم*\nمضى {الأيام} يومًا دون تواصل مع الطالب {الطالب}. تواصل معه في أقرب وقت.' },
+  weekly: { t: 'رسالة بداية الأسبوع للمربي (تُضاف بعدها قائمة الطلاب)', v: '🌱 *بداية أسبوع جديد، بارك الله فيك.*\nهدف هذا الأسبوع أن تتواصل مع {الهدف} طلاب، وهؤلاء أحقهم بالتواصل:' },
+  joinIntro: { t: 'رسالة الطالب حين يفتح رابط التسجيل', v: 'السلام عليكم ورحمة الله،\nهذا تسجيلك في *المعايشة التربوية* لمجموعة {المجموعة}، وبه يعرف مربّيك حسابك في تيليجرام ليتواصل معك في لقاءاتكما الفردية.\n\nاضغط على اسمك من القائمة:' },
+  joinDone: { t: 'رسالة الطالب بعد تسجيله', v: '✅ تم تسجيلك باسم {الطالب} في مجموعة {المجموعة}. جزاك الله خيرًا.' },
+  student: { t: 'الرد على الطالب المسجّل إذا راسل البوت', v: 'السلام عليكم يا {الطالب}،\nأنت مسجّل في مجموعة {المجموعة}. هذا البوت يستعمله مربّيك لتنظيم لقاءاته الفردية معك، وسيتواصل معك مربّيك مباشرة.' }
+};
+var CFG = { lateDays: 14, weekGoal: 5, weeklyDow: 0, weeklyHour: 9, morningHour: 8, adminReport: true, meetUpdates: true };
+function cfg_(db) { var c = {}; Object.keys(CFG).forEach(function (k) { c[k] = db.cfg && db.cfg[k] != null ? db.cfg[k] : CFG[k]; }); return c; }
+function h_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function T_(db, key, vars) {
+  var raw = (db.texts && db.texts[key] != null) ? db.texts[key] : TEXTS[key].v;
+  var t = h_(raw).replace(/\*([^*\n]+)\*/g, '<b>$1</b>');
+  Object.keys(vars || {}).forEach(function (k) { t = t.split('{' + k + '}').join(vars[k]); });
+  return t;
+}
+var BTN = { open: '📱 فتح المعايشة', today: '📅 مواعيد اليوم', week: '📊 حصيلة الأسبوع', link: '🔗 رابط تسجيل طلابي', report: '📊 تقرير المجموعات', links: '🔗 روابط تسجيل الطلاب', help: '❓ المساعدة' };
+function mainKb_(u) {
+  var open = [{ text: BTN.open, web_app: { url: linkFor_(u.tgId) } }];
+  var rows = u.role === 'admin' ? [open, [{ text: BTN.report }, { text: BTN.links }], [{ text: BTN.help }]] : [open, [{ text: BTN.today }, { text: BTN.week }], [{ text: BTN.link }, { text: BTN.help }]];
+  return { keyboard: rows, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'اختر من الأزرار' };
+}
 function tg_(method, payload) {
   var r = UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('BOT_TOKEN') + '/' + method, { method: 'post', contentType: 'application/json', payload: JSON.stringify(payload || {}), muteHttpExceptions: true });
   var j = JSON.parse(r.getContentText()); return j.ok ? j.result : null;
 }
-function openKb_(tgId) { return { inline_keyboard: [[{ text: 'افتح المعايشة التربوية', web_app: { url: linkFor_(tgId) } }]] }; }
-function tgSend_(chat, text, kb) { try { return tg_('sendMessage', { chat_id: chat, text: text, reply_markup: kb, disable_web_page_preview: true }); } catch (e) { return null; } }
-function adminCmds_(tgId) { try { tg_('setMyCommands', { scope: { type: 'chat', chat_id: tgId }, commands: [{ command: 'start', description: 'فتح التطبيق' }, { command: 'report', description: 'حال المجموعات هذا الأسبوع' }, { command: 'help', description: 'الأوامر' }] }); } catch (e) {} }
+function openKb_(tgId) { return { inline_keyboard: [[{ text: '📱 افتح المعايشة التربوية', web_app: { url: linkFor_(tgId) } }]] }; }
+function tgSend_(chat, text, kb, silent) { try { return tg_('sendMessage', { chat_id: chat, text: text, parse_mode: 'HTML', reply_markup: kb || undefined, disable_web_page_preview: true, disable_notification: !!silent }); } catch (e) { return null; } }
 function setMenu_(tgId) { try { tg_('setChatMenuButton', { chat_id: tgId, menu_button: { type: 'web_app', text: 'المعايشة', web_app: { url: linkFor_(tgId) } } }); } catch (e) {} }
+function adminCmds_(tgId) { try { tg_('setMyCommands', { scope: { type: 'chat', chat_id: tgId }, commands: [{ command: 'start', description: 'فتح التطبيق' }, { command: 'report', description: 'تقرير المجموعات هذا الأسبوع' }, { command: 'links', description: 'روابط تسجيل الطلاب' }, { command: 'help', description: 'المساعدة' }] }); } catch (e) {} }
 function adminTgIds_(db) { var L = admins_().slice(); db.users.forEach(function (u) { if (u.role === 'admin' && u.tgId && L.indexOf(u.tgId) < 0) L.push(u.tgId); }); return L; }
 function tgName_(f) { return [f.first_name, f.last_name].filter(String).join(' ') || f.username || ('مستخدم ' + f.id); }
+function groupName_(db, gid) { var g = db.groups.filter(function (x) { return x.id === gid; })[0]; return g ? g.name : ''; }
+function sName_(s) { return '<b>' + h_(s.name) + '</b>' + (s.tg ? ' @' + h_(s.tg) : ''); }
+function bar_(n, d) { var k = d ? Math.round(10 * Math.min(n, d) / d) : 0; return '▰'.repeat(k) + '▱'.repeat(10 - k); }
 
 function meetingUpdate_(db, me, s, m) {
-  var g = db.groups.filter(function (x) { return x.id === s.group; })[0];
-  var mentor = mentorOf_(db, s);
-  var who = (mentor && mentor.name) || me.name;
+  if (!cfg_(db).meetUpdates) return;
+  var mentor = mentorOf_(db, s), who = h_((mentor && mentor.name) || me.name), g = groupName_(db, s.group);
   var t = m.cancel
-    ? 'لم يتم اللقاء: ' + who + ' مع الطالب ' + s.name + (g ? ' (' + g.name + ')' : '') + (m.sum ? '\nالسبب: ' + m.sum : '')
-    : 'تم لقاء: ' + who + ' مع الطالب ' + s.name + (g ? ' (' + g.name + ')' : '') + '\n' + (m.mode || '') + (m.dur ? '، ' + m.dur + ' دقيقة' : '') + '، ' + fmt_(new Date(m.at));
-  adminTgIds_(db).forEach(function (a) { if (a !== me.tgId) tgSend_(a, t); });
+    ? '⚪️ <b>لم يتم لقاء</b>\n' + who + ' مع ' + sName_(s) + (g ? ' — ' + h_(g) : '') + (m.sum ? '\n<blockquote>السبب: ' + h_(m.sum) + '</blockquote>' : '')
+    : '🟢 <b>تم لقاء</b>\n' + who + ' مع ' + sName_(s) + (g ? ' — ' + h_(g) : '') + '\n' + h_(m.mode || '') + (m.dur ? '، ' + m.dur + ' دقيقة' : '') + '، ' + fmt_(new Date(m.at)) + (m.sum ? '\n<blockquote>' + h_(m.sum) + '</blockquote>' : '');
+  adminTgIds_(db).forEach(function (a) { if (a !== me.tgId) tgSend_(a, t, null, true); });
 }
 
 function onStart_(db, from) {
@@ -217,68 +255,105 @@ function onStart_(db, from) {
   if (admins_().indexOf(from.id) >= 0) { u = u || (uname && db.users.filter(function (x) { return x.tg && x.tg.toLowerCase() === uname.toLowerCase(); })[0]); if (u) { u.tgId = from.id; u.role = 'admin'; } else u = ensureAdmin_(db, from.id, tgName_(from), uname); }
   if (!u && uname) { u = db.users.filter(function (x) { return !x.tgId && x.tg && x.tg.toLowerCase() === uname.toLowerCase(); })[0]; if (u) { u.tgId = from.id; u.role = 'pending'; notifyJoin_(db, u, true); } }
   if (!u) { u = { id: uid_('u'), tgId: from.id, tg: uname, name: tgName_(from), role: 'pending' }; db.users.push(u); notifyJoin_(db, u, false); }
-  if (u.role === 'admin' || u.role === 'mentor') { setMenu_(from.id); tgSend_(from.id, 'السلام عليكم ' + u.name + '،\nافتح «المعايشة التربوية» من الزر.', openKb_(from.id)); }
-  else tgSend_(from.id, 'السلام عليكم ' + tgName_(from) + '،\nوصل طلب دخولك إلى مسؤول المسار، وستصلك رسالة هنا عند الموافقة.');
+  if (u.role === 'admin' || u.role === 'mentor') { setMenu_(from.id); if (u.role === 'admin') adminCmds_(from.id); tgSend_(from.id, T_(db, 'welcome', { 'الاسم': h_(u.name) }), mainKb_(u)); }
+  else tgSend_(from.id, T_(db, 'pending', { 'الاسم': h_(tgName_(from)) }), { remove_keyboard: true });
 }
 /* موجّه رسائل البوت */
 function onMessage_(db, msg) {
-  var from = msg.from, cmd = String(msg.text || '').trim().split(/[\s@]/)[0].toLowerCase();
+  var from = msg.from, text = String(msg.text || '').trim(), cmd = text.split(/[\s@]/)[0].toLowerCase();
   var u = userByTg_(db, from.id);
+  var jm = text.match(/^\/start\s+j(\w+?)_([0-9a-f]{10})$/);
+  if (jm) return studentJoin_(db, from, jm[1], jm[2]);
+  var st = db.students.filter(function (x) { return x.tgId === from.id; })[0];
+  if (!u && st) return tgSend_(from.id, T_(db, 'student', { 'الطالب': h_(st.name), 'المجموعة': h_(groupName_(db, st.group)) }));
   var active = u && (u.role === 'admin' || u.role === 'mentor');
   if (cmd === '/start' || !active) return onStart_(db, from);
-  if (cmd === '/today') return tgSend_(from.id, u.role === 'admin' ? reportText_(db, Date.now()) : todayText_(db, u, Date.now()), openKb_(from.id));
-  if (cmd === '/week') return tgSend_(from.id, u.role === 'admin' ? reportText_(db, Date.now()) : weekText_(db, u, Date.now()), openKb_(from.id));
-  if (cmd === '/report') return tgSend_(from.id, u.role === 'admin' ? reportText_(db, Date.now()) : 'هذا الأمر لمسؤول المسار. وأمرك أنت /week لترى حالة طلابك هذا الأسبوع.');
-  return tgSend_(from.id, helpText_(u), openKb_(from.id));
+  var now = Date.now(), adm = u.role === 'admin', kb = mainKb_(u);
+  if (cmd === '/report' || text === BTN.report || (adm && (cmd === '/today' || cmd === '/week' || text === BTN.today || text === BTN.week))) return tgSend_(from.id, adm ? reportText_(db, now) : 'هذا خاص بمسؤول المسار.', kb);
+  if (cmd === '/today' || text === BTN.today) return tgSend_(from.id, todayText_(db, u, now), kb);
+  if (cmd === '/week' || text === BTN.week) return tgSend_(from.id, weekText_(db, u, now), kb);
+  if (cmd === '/links' || cmd === '/link' || text === BTN.links || text === BTN.link) return tgSend_(from.id, linksText_(db, u), kb);
+  return tgSend_(from.id, helpText_(u), kb);
+}
+function linksText_(db, u) {
+  var gs = db.groups.filter(function (g) { return u.role === 'admin' || g.mentor === u.id; });
+  if (!gs.length) return 'لم تُسند إليك مجموعة بعد.';
+  return '🔗 <b>روابط تسجيل الطلاب</b>\nأرسل رابط كل مجموعة في مجموعة طلابها. يفتحه الطالب ويضغط على اسمه، فيُسجَّل معرّفه في تيليجرام تلقائيًا.\n' + gs.map(function (g) {
+    var L = db.students.filter(function (s) { return s.group === g.id; }), n = L.filter(function (s) { return s.tgId || s.tg; }).length;
+    return '\n<b>' + h_(g.name) + '</b> — سجّل ' + n + ' من ' + L.length + '\n' + bar_(n, L.length) + '\n' + joinUrl_(g.id);
+  }).join('\n');
 }
 function helpText_(u) {
-  var t = 'أوامر البوت:\n/start فتح التطبيق\n';
-  if (u.role === 'admin') t += '/report حال المجموعات هذا الأسبوع: من تواصل معه المربي ومن تأخر\n';
-  else t += '/today مواعيدك اليوم وغدًا، والطلاب الأحق بالتواصل\n/week ما أنجزته هذا الأسبوع ومن بقي\n';
-  return t + '\nوكل العمل نفسه (تسجيل اللقاءات والخانات والمواعيد) يكون من التطبيق عبر الزر.';
+  var t = '❓ <b>المساعدة</b>\n\n';
+  if (u.role === 'admin') t += '📊 <b>تقرير المجموعات</b>: حال كل مجموعة هذا الأسبوع، ومن تأخر عنه مربيه.\n🔗 <b>روابط تسجيل الطلاب</b>: رابط لكل مجموعة يسجّل به الطالب حسابه بنفسه.\n\nويصلك كل أحد تقرير بداية الأسبوع، وإشعار عن كل لقاء يُسجَّل.';
+  else t += '📅 <b>مواعيد اليوم</b>: لقاءاتك اليوم وغدًا، والطلاب الأحق بالتواصل.\n📊 <b>حصيلة الأسبوع</b>: من تواصلت معهم هذا الأسبوع ومن تأخر.\n🔗 <b>رابط تسجيل طلابي</b>: رابط ترسله لطلابك فيسجّل كل منهم حسابه بنفسه.';
+  return t + '\n\nوكل العمل نفسه (تسجيل اللقاءات والخانات والمواعيد) من التطبيق عبر زر «📱 فتح المعايشة».';
 }
 function studentsOf_(db, u) { var gs = db.groups.filter(function (g) { return g.mentor === u.id; }).map(function (g) { return g.id; }); return db.students.filter(function (s) { return gs.indexOf(s.group) >= 0; }); }
-function sLine_(s, now) { var d = sinceDays_(s, now); return s.name + (s.tg ? ' @' + s.tg : '') + ' — ' + (lastContact_(s) ? 'آخر تواصل قبل ' + d + ' يومًا' : 'لم يُلتقَ به بعد'); }
+function sLine_(s, now) { var d = sinceDays_(s, now); return sName_(s) + ' — ' + (lastContact_(s) ? 'آخر تواصل قبل ' + d + ' يومًا' : 'لم يُلتقَ به بعد'); }
 function metThisWeek_(s, now) { var wk = weekKey_(new Date(now)); return (s.meets || []).some(function (m) { return !m.cancel && weekKey_(new Date(m.at)) === wk; }); }
 function todayText_(db, u, now) {
-  var L = studentsOf_(db, u); if (!L.length) return 'لم تُسند إليك مجموعة بعد، أو لا طلاب فيها. يضيفهم مسؤول المسار.';
+  var L = studentsOf_(db, u); if (!L.length) return 'لم تُسند إليك مجموعة بعد، أو لا طلاب فيها.';
   var today = mk_(new Date(now)).date, tom = mk_(new Date(now + DAY)).date;
   var ap = L.filter(function (s) { return s.next && new Date(s.next).getTime() > now - 3600e3; }).sort(function (a, b) { return new Date(a.next) - new Date(b.next); });
   var t1 = ap.filter(function (s) { return mk_(new Date(s.next)).date === today; }), t2 = ap.filter(function (s) { return mk_(new Date(s.next)).date === tom; });
-  var t = '';
-  t += t1.length ? 'لقاءاتك اليوم:\n' + t1.map(function (s) { return '• ' + s.name + '، ' + fmt_(new Date(s.next)); }).join('\n') : 'ليس لك لقاء محدد اليوم.';
-  if (t2.length) t += '\n\nغدًا:\n' + t2.map(function (s) { return '• ' + s.name + '، ' + fmt_(new Date(s.next)); }).join('\n');
-  var need = L.filter(function (s) { return !metThisWeek_(s, now) && !(s.next && new Date(s.next).getTime() > now); }).sort(function (a, b) { return sinceDays_(b, now) - sinceDays_(a, now); }).slice(0, 5);
-  if (need.length) t += '\n\nأحق طلابك بالتواصل الآن:\n' + need.map(function (s, i) { return (i + 1) + '. ' + sLine_(s, now); }).join('\n');
+  var t = '📅 <b>مواعيد اليوم</b>\n';
+  t += t1.length ? t1.map(function (s) { return '• ' + sName_(s) + '\n   ' + fmt_(new Date(s.next)); }).join('\n') : 'ليس لك لقاء محدد اليوم.';
+  if (t2.length) t += '\n\n<b>غدًا</b>\n' + t2.map(function (s) { return '• ' + sName_(s) + '\n   ' + fmt_(new Date(s.next)); }).join('\n');
+  var need = L.filter(function (s) { return !metThisWeek_(s, now) && !(s.next && new Date(s.next).getTime() > now); }).sort(function (a, b) { return sinceDays_(b, now) - sinceDays_(a, now); }).slice(0, cfg_(db).weekGoal);
+  if (need.length) t += '\n\n<b>أحق طلابك بالتواصل الآن</b>\n' + need.map(function (s, i) { return (i + 1) + '. ' + sLine_(s, now); }).join('\n');
   return t;
 }
 function weekText_(db, u, now) {
   var L = studentsOf_(db, u); if (!L.length) return 'لم تُسند إليك مجموعة بعد، أو لا طلاب فيها.';
-  var met = L.filter(function (s) { return metThisWeek_(s, now); }), rest = L.filter(function (s) { return !metThisWeek_(s, now); });
-  var late = rest.filter(function (s) { return sinceDays_(s, now) > 14; });
-  var t = 'تواصلت هذا الأسبوع مع ' + met.length + ' من ' + L.length + ' طلاب.';
-  if (met.length) t += '\n\nتم التواصل معهم:\n' + met.map(function (s) { return '• ' + s.name; }).join('\n');
-  if (late.length) t += '\n\nمتأخرون أكثر من أسبوعين (' + late.length + '):\n' + late.map(function (s) { return '• ' + sLine_(s, now); }).join('\n');
+  var c = cfg_(db), met = L.filter(function (s) { return metThisWeek_(s, now); }), rest = L.filter(function (s) { return !metThisWeek_(s, now); });
+  var late = rest.filter(function (s) { return sinceDays_(s, now) > c.lateDays; }), goal = Math.min(c.weekGoal, L.length);
+  var t = '📊 <b>حصيلة الأسبوع</b>\n' + bar_(met.length, goal) + '  ' + met.length + ' من ' + goal + '\n' + (met.length >= goal ? 'أتممت هدف الأسبوع، بارك الله فيك.' : 'بقي ' + (goal - met.length) + ' لتصل إلى هدف الأسبوع.');
+  if (met.length) t += '\n\n<b>تواصلت معهم</b>\n' + met.map(function (s) { return '🟢 ' + h_(s.name); }).join('\n');
+  if (late.length) t += '\n\n<b>متأخرون أكثر من ' + c.lateDays + ' يومًا</b> (' + late.length + ')\n' + late.map(function (s) { return '🔴 ' + sLine_(s, now); }).join('\n');
   return t;
 }
 function reportText_(db, now) {
   if (!db.groups.length) return 'لا توجد مجموعات بعد.';
-  var t = 'حال المجموعات هذا الأسبوع:\n';
+  var c = cfg_(db), t = '📊 <b>تقرير المجموعات</b>\nالأسبوع الذي يبدأ ' + weekKey_(new Date(now)) + '\n';
   db.groups.forEach(function (g) {
     var L = db.students.filter(function (s) { return s.group === g.id; }), m = db.users.filter(function (x) { return x.id === g.mentor; })[0];
-    var met = L.filter(function (s) { return metThisWeek_(s, now); }).length, in14 = L.filter(function (s) { var c = lastContact_(s); return c && now - c <= 14 * DAY; }).length;
-    var late = L.filter(function (s) { return sinceDays_(s, now) > 14; }).length, plan = L.filter(function (s) { return s.next && new Date(s.next).getTime() > now; }).length;
-    var r = L.length ? in14 / L.length : 1, h = !L.length ? 'بلا طلاب' : r >= 0.75 ? 'منتظمة' : r >= 0.4 ? 'تحتاج متابعة' : 'مقصّرة وتحتاج تدخلًا';
-    t += '\n' + g.name + ' — ' + h + '\nالمربي: ' + (m ? m.name + (m.role === 'mentor' ? '' : ' (لم يفعّل حسابه بعد)') : 'لم يُحدَّد') + '\nتواصل مع ' + met + ' من ' + L.length + ' هذا الأسبوع، ولهم ' + plan + ' مواعيد قادمة، والمتأخرون أكثر من أسبوعين: ' + late + '\n';
+    var met = L.filter(function (s) { return metThisWeek_(s, now); }).length, in14 = L.filter(function (s) { var x = lastContact_(s); return x && now - x <= c.lateDays * DAY; }).length;
+    var late = L.filter(function (s) { return sinceDays_(s, now) > c.lateDays; }).length, plan = L.filter(function (s) { return s.next && new Date(s.next).getTime() > now; }).length;
+    var reg = L.filter(function (s) { return s.tgId || s.tg; }).length;
+    var r = L.length ? in14 / L.length : 1, h = !L.length ? '⚪️ بلا طلاب' : r >= 0.75 ? '🟢 منتظمة' : r >= 0.4 ? '🟡 تحتاج متابعة' : '🔴 مقصّرة وتحتاج تدخلًا';
+    t += '\n<b>' + h_(g.name) + '</b> — ' + h + '\nالمربي: ' + (m ? h_(m.name) + (m.role === 'mentor' ? '' : ' (لم يفعّل حسابه بعد)') : 'لم يُحدَّد') +
+      '\n' + bar_(met, L.length) + '  تواصل مع ' + met + ' من ' + L.length + ' هذا الأسبوع\nمواعيد قادمة: ' + plan + ' · متأخرون: ' + late + ' · سجّلوا معرّفاتهم: ' + reg + '\n';
   });
   var pend = db.users.filter(function (u) { return u.role === 'pending'; });
-  if (pend.length) t += '\nطلبات دخول تنتظر موافقتك: ' + pend.map(function (u) { return u.name; }).join('، ');
+  if (pend.length) t += '\n⏳ <b>طلبات دخول تنتظر موافقتك</b>: ' + pend.map(function (u) { return h_(u.name); }).join('، ');
   return t;
+}
+/* الطالب يفتح رابط مجموعته فيختار اسمه */
+function studentJoin_(db, from, gid, code) {
+  var g = db.groups.filter(function (x) { return x.id === gid; })[0];
+  if (!g || code !== joinCode_(gid)) return tgSend_(from.id, 'هذا الرابط غير صالح. اطلب من مربّيك رابط مجموعتك من جديد.');
+  var mine = db.students.filter(function (x) { return x.tgId === from.id; })[0];
+  if (mine) return tgSend_(from.id, 'أنت مسجّل من قبل باسم <b>' + h_(mine.name) + '</b> في مجموعة ' + h_(groupName_(db, mine.group)) + '. وإن كان في التسجيل خطأ فأخبر مربّيك.');
+  var free = db.students.filter(function (x) { return x.group === gid && !x.tgId; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
+  var rows = [];
+  for (var i = 0; i < free.length; i += 2) rows.push(free.slice(i, i + 2).map(function (x) { return { text: x.name, callback_data: 'me:' + x.id }; }));
+  rows.push([{ text: 'اسمي غير موجود في القائمة', callback_data: 'nome:' + gid }]);
+  tgSend_(from.id, T_(db, 'joinIntro', { 'المجموعة': h_(g.name) }), { inline_keyboard: rows });
+}
+function studentPick_(db, cq, sid) {
+  var from = cq.from, s = db.students.filter(function (x) { return x.id === sid; })[0];
+  if (db.students.some(function (x) { return x.tgId === from.id; })) return 'أنت مسجّل من قبل';
+  if (!s || s.tgId) return 'هذا الاسم مسجّل من قبل. إن كان اسمك فأخبر مربّيك';
+  s.tgId = from.id; if (from.username) s.tg = from.username;
+  tgSend_(from.id, T_(db, 'joinDone', { 'الطالب': h_(s.name), 'المجموعة': h_(groupName_(db, s.group)) }) + (from.username ? '' : '\n\nليس لحسابك اسم مستخدم في تيليجرام، فيحسن أن تضيفه من إعدادات تيليجرام ليسهل على مربّيك مراسلتك.'), { remove_keyboard: true });
+  var m = mentorOf_(db, s); if (m && m.tgId) tgSend_(m.tgId, '✅ سجّل الطالب ' + sName_(s) + ' حسابه في تيليجرام.', null, true);
+  return 'تم';
 }
 function notifyJoin_(db, u, listed) {
   var g = db.groups.filter(function (x) { return x.mentor === u.id; })[0];
-  var t = (listed ? 'طلب دخول من مربٍّ مسجّل في القائمة:\n' : 'طلب دخول من شخص غير مسجّل في قائمة المربين:\n') + u.name + (u.tg ? ' (@' + u.tg + ')' : '') + (g ? '\nمجموعته: ' + g.name : '');
-  adminTgIds_(db).forEach(function (a) { tgSend_(a, t, { inline_keyboard: [[{ text: 'وافق', callback_data: 'ok:' + u.id }, { text: 'ارفض', callback_data: 'no:' + u.id }]] }); });
+  var t = '⏳ <b>' + (listed ? 'طلب دخول من مربٍّ مسجّل في القائمة' : 'طلب دخول من شخص غير مسجّل في قائمة المربين') + '</b>\n' + h_(u.name) + (u.tg ? ' (@' + h_(u.tg) + ')' : '') + (g ? '\nمجموعته: ' + h_(g.name) : '');
+  adminTgIds_(db).forEach(function (a) { tgSend_(a, t, { inline_keyboard: [[{ text: '✅ وافق', callback_data: 'ok:' + u.id }, { text: '✖️ ارفض', callback_data: 'no:' + u.id }]] }); });
 }
 
 function tick() {
@@ -291,7 +366,17 @@ function tick() {
       last = Math.max(last, up.update_id);
       if (up.message && up.message.from && !up.message.from.is_bot && up.message.chat && up.message.chat.type === 'private') { onMessage_(db, up.message); dirty = true; }
       if (up.callback_query) {
-        var cq = up.callback_query, m = String(cq.data || '').match(/^(ok|no):(.+)$/), done = false;
+        var cq = up.callback_query, data = String(cq.data || '');
+        var sm = data.match(/^(me|nome):(.+)$/);
+        if (sm) {
+          var res = 'تم';
+          if (sm[1] === 'me') res = studentPick_(db, cq, sm[2]);
+          else { var gg = db.groups.filter(function (x) { return x.id === sm[2]; })[0], mm = gg && db.users.filter(function (x) { return x.id === gg.mentor; })[0]; tgSend_(cq.from.id, 'وصل خبرك إلى مربّيك، وسيضيفك قريبًا إن شاء الله.'); if (mm && mm.tgId) tgSend_(mm.tgId, 'طالب فتح رابط تسجيل مجموعة <b>' + h_(gg.name) + '</b> ولم يجد اسمه في القائمة: ' + h_(tgName_(cq.from)) + (cq.from.username ? ' (@' + h_(cq.from.username) + ')' : '') + '.\nأضفه من التطبيق إن كان من طلابك.'); }
+          tg_('answerCallbackQuery', { callback_query_id: cq.id, text: res });
+          if (res === 'تم') tg_('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
+          dirty = true; return;
+        }
+        var m = data.match(/^(ok|no):(.+)$/), done = false;
         if (m && adminTgIds_(db).indexOf(cq.from.id) >= 0) {
           var t = db.users.filter(function (x) { return x.id === m[2]; })[0];
           if (t && t.role === 'pending') {
@@ -313,39 +398,34 @@ function tick() {
 
 /* التذكيرات والتنبيهات */
 function reminders_(db, now) {
-  var dirty = false, today = mk_(new Date(now)), wk = weekKey_(new Date(now));
+  var dirty = false, today = mk_(new Date(now)), wk = weekKey_(new Date(now)), c = cfg_(db);
   db.students.forEach(function (s) {
     var mentor = mentorOf_(db, s); if (!mentor || mentor.role !== 'mentor' || !mentor.tgId) return;
     var R = mentor.remind || { day: true, morning: true, hour: true };
     if (s.next) {
       var t = new Date(s.next).getTime(), diff = t - now;
       if (!s._r || s._r.next !== s.next) { s._r = { next: s.next }; dirty = true; }
-      var when = fmt_(new Date(t)), user = s.tg ? ' (@' + s.tg + ')' : '';
-      if (R.day !== false && !s._r.d && diff > 20 * 3600e3 && diff <= 24 * 3600e3) { tgSend_(mentor.tgId, 'تذكير: لقاؤك الفردي مع ' + s.name + user + ' غدًا، ' + when + '.', openKb_(mentor.tgId)); s._r.d = 1; dirty = true; }
-      if (R.morning !== false && !s._r.m && mk_(new Date(t)).date === today.date && today.h >= 8 && diff > 75 * 60e3) { tgSend_(mentor.tgId, 'تذكير: اليوم لقاؤك الفردي مع ' + s.name + user + '، ' + when + '.', openKb_(mentor.tgId)); s._r.m = 1; dirty = true; }
-      if (R.hour !== false && !s._r.h && diff > 0 && diff <= 3600e3) { tgSend_(mentor.tgId, 'تذكير: بعد أقل من ساعة لقاؤك الفردي مع ' + s.name + user + '، ' + when + '.', openKb_(mentor.tgId)); s._r.h = 1; dirty = true; }
+      var v = { 'الطالب': sName_(s), 'الموعد': fmt_(new Date(t)) };
+      if (R.day !== false && !s._r.d && diff > 20 * 3600e3 && diff <= 24 * 3600e3) { tgSend_(mentor.tgId, T_(db, 'remindDay', v), openKb_(mentor.tgId)); s._r.d = 1; dirty = true; }
+      if (R.morning !== false && !s._r.m && mk_(new Date(t)).date === today.date && today.h >= c.morningHour && diff > 75 * 60e3) { tgSend_(mentor.tgId, T_(db, 'remindMorning', v), openKb_(mentor.tgId)); s._r.m = 1; dirty = true; }
+      if (R.hour !== false && !s._r.h && diff > 0 && diff <= 3600e3) { tgSend_(mentor.tgId, T_(db, 'remindHour', v), openKb_(mentor.tgId)); s._r.h = 1; dirty = true; }
     }
-    // تنبيه شديد: أكثر من أسبوعين بلا تواصل، مرة في الأسبوع لكل طالب
     var days = sinceDays_(s, now);
-    if (days > 14 && s._late !== wk && today.h >= 9) {
-      tgSend_(mentor.tgId, 'تنبيه مهم: مضى ' + days + ' يومًا ' + (lastContact_(s) ? 'على آخر تواصل' : 'منذ أُضيف') + ' مع الطالب ' + s.name + (s.tg ? ' (@' + s.tg + ')' : '') + ' دون لقاء. تواصل معه في أقرب وقت.', openKb_(mentor.tgId));
+    if (days > c.lateDays && s._late !== wk && today.h >= 9) {
+      tgSend_(mentor.tgId, T_(db, 'late', { 'الطالب': sName_(s), 'الأيام': days }), openKb_(mentor.tgId));
       s._late = wk; dirty = true;
     }
   });
-  // رسالة بداية الأسبوع: الأحد بعد التاسعة صباحًا بتوقيت مكة
-  if (today.dow === 0 && today.h >= 9) db.users.forEach(function (u) {
+  if (today.dow === Number(c.weeklyDow) && today.h >= Number(c.weeklyHour)) db.users.forEach(function (u) {
     if (u.role !== 'mentor' || !u.tgId || u._w === wk) return;
-    var gs = db.groups.filter(function (g) { return g.mentor === u.id; }).map(function (g) { return g.id; });
-    var L = db.students.filter(function (s) { return gs.indexOf(s.group) >= 0; }).sort(function (a, b) { return sinceDays_(b, now) - sinceDays_(a, now); });
+    var L = studentsOf_(db, u).sort(function (a, b) { return sinceDays_(b, now) - sinceDays_(a, now); });
     if (!L.length) { u._w = wk; return; }
-    var line = function (s, i) { var d = sinceDays_(s, now); return (i + 1) + '. ' + s.name + (s.tg ? ' @' + s.tg : '') + ' — ' + (lastContact_(s) ? 'آخر تواصل قبل ' + d + ' يومًا' : 'لم يُلتقَ به بعد'); };
-    var five = L.slice(0, 5), late = L.filter(function (s) { return sinceDays_(s, now) > 14; });
-    var t = 'بداية أسبوع جديد، بارك الله فيك.\nنذكّرك بالتواصل مع ' + five.length + ' طلاب هذا الأسبوع، وهؤلاء أحقهم بالتواصل:\n' + five.map(line).join('\n');
-    if (late.length) t += '\n\nطلاب لم يُتواصل معهم منذ أكثر من أسبوعين (' + late.length + '):\n' + late.map(line).join('\n');
+    var five = L.slice(0, c.weekGoal), late = L.filter(function (s) { return sinceDays_(s, now) > c.lateDays; });
+    var t = T_(db, 'weekly', { 'الهدف': five.length, 'الاسم': h_(u.name) }) + '\n' + five.map(function (s, i) { return (i + 1) + '. ' + sLine_(s, now); }).join('\n');
+    if (late.length) t += '\n\n🔴 <b>لم يُتواصل معهم منذ أكثر من ' + c.lateDays + ' يومًا</b> (' + late.length + ')\n' + late.map(function (s) { return '• ' + sLine_(s, now); }).join('\n');
     tgSend_(u.tgId, t, openKb_(u.tgId)); u._w = wk; dirty = true;
   });
-  // تقرير الأسبوع لمسؤول المسار: الأحد بعد التاسعة
-  if (today.dow === 0 && today.h >= 9 && db._aw !== wk && db.groups.length) { adminTgIds_(db).forEach(function (a) { tgSend_(a, 'تقرير بداية الأسبوع\n\n' + reportText_(db, now - 1), openKb_(a)); }); db._aw = wk; dirty = true; }
+  if (c.adminReport && today.dow === Number(c.weeklyDow) && today.h >= Number(c.weeklyHour) && db._aw !== wk && db.groups.length) { adminTgIds_(db).forEach(function (a) { tgSend_(a, reportText_(db, now - 1), openKb_(a)); }); db._aw = wk; dirty = true; }
   return dirty;
 }
 
@@ -408,4 +488,4 @@ function setup() {
   Logger.log(log.join('\n')); return log.join('\n');
 }
 /** يرسل لكل مسؤول في ADMIN_IDS رابطه الشخصي (بعد النشر) */
-function sendAdminLinks() { return withLock_(function (db) { admins_().forEach(function (id) { var u = userByTg_(db, id) || ensureAdmin_(db, id); setMenu_(id); adminCmds_(id); tgSend_(id, 'المعايشة التربوية جاهزة. افتحها من الزر، أو من زر «المعايشة» أسفل المحادثة.', openKb_(id)); }); return 'ok'; }); }
+function sendAdminLinks() { return withLock_(function (db) { admins_().forEach(function (id) { var u = userByTg_(db, id) || ensureAdmin_(db, id); setMenu_(id); adminCmds_(id); tgSend_(id, T_(db, 'welcome', { 'الاسم': h_(u.name) }), mainKb_(u)); }); return 'ok'; }); }

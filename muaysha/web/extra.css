@@ -61,3 +61,59 @@ table.wk,table.st{border-collapse:separate;border-spacing:0;font-size:14px;width
 @media(min-width:900px){#app:has(.body.wide){max-width:1400px}}
 .axh .plus{color:var(--ac)}
 a.row{text-decoration:none;color:var(--ac)}
+.statg{display:flex;flex-direction:column;gap:10px}
+.seg.scroll{overflow-x:auto;scrollbar-width:none}
+.seg.scroll button{flex:none;padding:0 12px}
+.hint{margin:0;padding:12px 16px;border-radius:12px;background:var(--acT);color:var(--acInk);font-size:15px;line-height:1.7}
+.bt{display:flex;align-items:center;justify-content:space-between;padding:6px 12px 10px 16px;border-top:.5px solid var(--sep)}
+.lk{border:0;background:none;color:var(--l2);font-size:14px;text-decoration:underline;min-height:32px;padding:0}
+.fi.num{flex:none;width:76px;text-align:center}
+.fi.num.w{width:9em;text-align:start}
+.joinr .lnk{direction:ltr;text-align:left;font-size:13px;word-break:break-all;color:var(--l2)}
+.joinr{gap:12px}
+.gcards{display:flex;flex-direction:column;gap:14px}
+.two{display:flex;flex-direction:column;gap:24px}
+.gcard{background:var(--card);border-radius:14px;overflow:hidden}
+.gcard .gh{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:start;padding:14px 16px;border-bottom:.5px solid var(--sep)}
+.gcard .gh:hover{background:var(--fill)}
+.gcard .tw{border-radius:0;max-height:340px;overflow:auto}
+.gcard .empty{border-radius:0}
+@media(min-width:1000px){
+  body{padding-inline-start:230px}
+  #app{max-width:1200px;padding-bottom:40px}
+  #app:has(.body.wide){max-width:none}
+  .tabs{inset:0 0 0 auto;left:auto;right:0;bottom:auto;width:230px;height:100dvh;padding:0;border-top:0;border-inline-start:.5px solid var(--sep);display:block;background:var(--card)}
+  .tabs .in{display:flex;flex-direction:column;gap:4px;max-width:none;padding:24px 14px}
+  .tabs .in::before{content:"المعايشة التربوية";display:block;font-weight:800;font-size:19px;padding:6px 12px 18px;color:var(--ac)}
+  .tabs button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:16px;min-height:46px;padding:0 14px;border-radius:10px;color:var(--l2)}
+  .tabs button svg{width:22px;height:22px}
+  .tabs button:hover{background:var(--fill)}
+  .tabs button.on{background:var(--acT);color:var(--acInk)}
+  .nav{padding-inline:12px}
+  .big{font-size:38px}
+  .body{padding:8px 28px 32px;gap:28px}
+  .search{margin:0 28px 12px;max-width:520px}
+  .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .tile{padding:18px 20px}.tile b{font-size:38px}
+  .gcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+  .statg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+  .two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;align-items:start}
+  .two .c1,.two .c2{display:flex;flex-direction:column;gap:24px}
+  .who{display:grid;grid-template-columns:auto 1fr;column-gap:20px;justify-items:start;text-align:start;align-items:center}
+  .who .av{grid-row:1/span 6}
+  .who h1{margin:0}
+  .quick{max-width:560px}
+  .seg{max-width:460px}
+  .seg.scroll{max-width:none}
+  .cover .in{max-width:760px}
+  /* الأوراق نوافذ في وسط الشاشة */
+  .wrapS{align-items:center}
+  .sheet{max-width:640px;border-radius:18px;max-height:calc(100dvh - 80px);transform:translateY(24px) scale(.97);opacity:0;transition:transform .3s var(--spring),opacity .2s;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .wrapS.on .sheet{transform:none;opacity:1}
+  .wrapS:not(.on) .sheet{transition:transform .3s var(--spring),opacity .2s,visibility 0s .3s}
+  .grab{display:none}
+  .shd{padding-top:6px}
+  .acts{justify-content:center}
+  .toast{left:calc(50% - 115px)}
+}
+.sbody>.seg{flex:none}

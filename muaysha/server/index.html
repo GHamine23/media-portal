@@ -253,6 +253,62 @@ table.wk,table.st{border-collapse:separate;border-spacing:0;font-size:14px;width
 @media(min-width:900px){#app:has(.body.wide){max-width:1400px}}
 .axh .plus{color:var(--ac)}
 a.row{text-decoration:none;color:var(--ac)}
+.statg{display:flex;flex-direction:column;gap:10px}
+.seg.scroll{overflow-x:auto;scrollbar-width:none}
+.seg.scroll button{flex:none;padding:0 12px}
+.hint{margin:0;padding:12px 16px;border-radius:12px;background:var(--acT);color:var(--acInk);font-size:15px;line-height:1.7}
+.bt{display:flex;align-items:center;justify-content:space-between;padding:6px 12px 10px 16px;border-top:.5px solid var(--sep)}
+.lk{border:0;background:none;color:var(--l2);font-size:14px;text-decoration:underline;min-height:32px;padding:0}
+.fi.num{flex:none;width:76px;text-align:center}
+.fi.num.w{width:9em;text-align:start}
+.joinr .lnk{direction:ltr;text-align:left;font-size:13px;word-break:break-all;color:var(--l2)}
+.joinr{gap:12px}
+.gcards{display:flex;flex-direction:column;gap:14px}
+.two{display:flex;flex-direction:column;gap:24px}
+.gcard{background:var(--card);border-radius:14px;overflow:hidden}
+.gcard .gh{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:start;padding:14px 16px;border-bottom:.5px solid var(--sep)}
+.gcard .gh:hover{background:var(--fill)}
+.gcard .tw{border-radius:0;max-height:340px;overflow:auto}
+.gcard .empty{border-radius:0}
+@media(min-width:1000px){
+  body{padding-inline-start:230px}
+  #app{max-width:1200px;padding-bottom:40px}
+  #app:has(.body.wide){max-width:none}
+  .tabs{inset:0 0 0 auto;left:auto;right:0;bottom:auto;width:230px;height:100dvh;padding:0;border-top:0;border-inline-start:.5px solid var(--sep);display:block;background:var(--card)}
+  .tabs .in{display:flex;flex-direction:column;gap:4px;max-width:none;padding:24px 14px}
+  .tabs .in::before{content:"المعايشة التربوية";display:block;font-weight:800;font-size:19px;padding:6px 12px 18px;color:var(--ac)}
+  .tabs button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:16px;min-height:46px;padding:0 14px;border-radius:10px;color:var(--l2)}
+  .tabs button svg{width:22px;height:22px}
+  .tabs button:hover{background:var(--fill)}
+  .tabs button.on{background:var(--acT);color:var(--acInk)}
+  .nav{padding-inline:12px}
+  .big{font-size:38px}
+  .body{padding:8px 28px 32px;gap:28px}
+  .search{margin:0 28px 12px;max-width:520px}
+  .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .tile{padding:18px 20px}.tile b{font-size:38px}
+  .gcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+  .statg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+  .two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;align-items:start}
+  .two .c1,.two .c2{display:flex;flex-direction:column;gap:24px}
+  .who{display:grid;grid-template-columns:auto 1fr;column-gap:20px;justify-items:start;text-align:start;align-items:center}
+  .who .av{grid-row:1/span 6}
+  .who h1{margin:0}
+  .quick{max-width:560px}
+  .seg{max-width:460px}
+  .seg.scroll{max-width:none}
+  .cover .in{max-width:760px}
+  /* الأوراق نوافذ في وسط الشاشة */
+  .wrapS{align-items:center}
+  .sheet{max-width:640px;border-radius:18px;max-height:calc(100dvh - 80px);transform:translateY(24px) scale(.97);opacity:0;transition:transform .3s var(--spring),opacity .2s;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .wrapS.on .sheet{transform:none;opacity:1}
+  .wrapS:not(.on) .sheet{transition:transform .3s var(--spring),opacity .2s,visibility 0s .3s}
+  .grab{display:none}
+  .shd{padding-top:6px}
+  .acts{justify-content:center}
+  .toast{left:calc(50% - 115px)}
+}
+.sbody>.seg{flex:none}
 
 </style>
 </head>
@@ -301,6 +357,12 @@ const dStr = d => { d = new Date(d); return `${d.getFullYear()}-${String(d.getMo
 const fromInputs = (ds, ts) => { const [y, mo, da] = ds.split('-').map(Number); const t = tNum(ts); return new Date(y, mo - 1, da, Math.floor(t / 60), t % 60); };
 const weekStart = (d = now()) => { const x = D0(d); x.setDate(x.getDate() - x.getDay()); return x; };
 const isAdmin = () => DB.me.role === 'admin';
+const LATE = () => Math.max(1, Number((DB && DB.cfg || {}).lateDays) || 14);
+const GOAL = () => Math.max(1, Number((DB && DB.cfg || {}).weekGoal) || 5);
+const MQ = matchMedia('(min-width:1000px)');
+let desk = MQ.matches;
+const regCount = L => L.filter(s => s.tgId || s.tg).length;
+const copyText = async (t, msg) => { try { await navigator.clipboard.writeText(t); } catch (_) { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (__) {} a.remove(); } toast(msg || 'نُسخ'); };
 const S = id => DB.students.find(s => s.id === id);
 const F = id => DB.fields.find(f => f.id === id);
 const G = id => DB.groups.find(g => g.id === id);
@@ -326,7 +388,7 @@ function wstat(s) {
   if (met) return [`تم التواصل هذا الأسبوع، ${DN[new Date(met.at).getDay()]}`, 'ok'];
   const days = sinceDays(s), lc = lastContact(s);
   if (s.next && new Date(s.next) >= now() && new Date(s.next) < we) return [`موعده هذا الأسبوع: ${dd(s.next) === 0 ? 'اليوم' : dd(s.next) === 1 ? 'غدًا' : DN[new Date(s.next).getDay()]}، ${ft(s.next)}`, 'plan'];
-  if (days > 14) return [lc ? `متأخر: لم يُتواصل معه منذ ${days} يومًا` : `متأخر: لم يُلتقَ به منذ أُضيف قبل ${days} يومًا`, 'late'];
+  if (days > LATE()) return [lc ? `متأخر: لم يُتواصل معه منذ ${days} يومًا` : `متأخر: لم يُلتقَ به منذ أُضيف قبل ${days} يومًا`, 'late'];
   if (s.next && new Date(s.next) < now()) return [`فات موعده قبل ${-dd(s.next)} أيام ولم يُسجَّل اللقاء`, 'late'];
   return [`لم يُتواصل معه هذا الأسبوع${lc ? `، آخر تواصل قبل ${days} يومًا` : ''}`, 'wait'];
 }
@@ -375,7 +437,8 @@ function actions(title, opts, cb) { actCb = cb; $('#acts').innerHTML = `<div cla
 const confirmDel = (title, label, cb) => actions(title, [{ t: label, d: 1 }], () => cb());
 
 /* ---------- الحالة ---------- */
-let tab = 'home', stu = null, seg = 'fields', q = '', from = 'home', calV = 'week', calRef = now(), stView = 'list';
+let tab = 'home', stu = null, seg = 'fields', q = '', from = 'home', calV = 'week', calRef = now(), stView = 'list', stViewSet = false;
+const curView = () => stViewSet ? stView : (desk ? 'table' : 'list');
 const tabsFor = () => isAdmin() ? [['board', 'اللوحة', 'board'], ['st', 'الطلاب', 'users'], ['cal', 'التقويم', 'cal'], ['more', 'الإدارة', 'more']] : [['home', 'اليوم', 'home'], ['st', 'الطلاب', 'users'], ['cal', 'التقويم', 'cal'], ['more', 'المزيد', 'more']];
 
 /* ---------- اليوم (المربي) ---------- */
@@ -385,14 +448,14 @@ function vHome() {
   const tom = L.filter(s => s.next && dd(s.next) === 1);
   const late = L.filter(s => wstat(s)[1] === 'late').sort((a, b) => sinceDays(b) - sinceDays(a));
   const wait = L.filter(s => wstat(s)[1] === 'wait').sort((a, b) => sinceDays(b) - sinceDays(a));
-  const done = L.filter(s => metIn(s, ws, we)).length, goal = Math.min(5, L.length);
+  const done = L.filter(s => metIn(s, ws, we)).length, goal = Math.min(GOAL(), L.length);
   const nn = DB.notifs.filter(n => !(n.read || []).includes(DB.me.id));
   let h = navbar('اليوم', { sub: `${fd(now())}${DB.sem ? ' · ' + esc(DB.sem) : ''}`, lead: bellBtn() }) + '<div class="body">';
   if (nn.length) h += sec('', nn.slice(-1).map(n => row({ icon: 'bell', ic: 'p', t: esc(n.text), s: `من ${esc(n.by)} · ${fd(n.at)}`, act: 'notifs' })));
   for (const s of today) h += `<div class="hero"><div class="k">لقاء اليوم</div><h2>${esc(s.name)}</h2><div class="t">${ft(s.next)}</div><button class="go" data-a="start" data-s="${s.id}">ابدأ اللقاء</button></div>`;
   if (L.length) h += `<section class="sec"><div class="hd">هذا الأسبوع</div><div class="grp"><div class="row ni goal"><span class="tx"><b>تواصلت مع ${done} من ${L.length} طلاب</b><small>${done >= goal ? 'أتممت هدف الأسبوع، بارك الله فيك.' : `بقي ${goal - done} لتصل إلى هدف الأسبوع: ${goal} طلاب.`}</small></span></div><div class="meter"><i style="width:${Math.round(100 * Math.min(done, goal) / Math.max(goal, 1))}%"></i></div></div></section>`;
   h += sec('غدًا', tom.map(s => row({ av: avatar(s), t: esc(s.name), s: ft(s.next), act: 'stu', nochev: 1, data: `data-s="${s.id}"`, tail: `<span class="pillb" data-a="remind" data-s="${s.id}" role="button">ذكّره</span>` })));
-  h += sec('متأخرون: أكثر من أسبوعين بلا تواصل', late.map(s => row({ av: avatar(s, 'r'), t: esc(s.name) + (s.tg ? ` <span class="tgu">@${esc(s.tg)}</span>` : ''), s: esc(wstat(s)[0]), sc: 'rd', act: 'stu', data: `data-s="${s.id}"` })), { hc: 'rd' });
+  h += sec(`متأخرون: أكثر من ${LATE()} يومًا بلا تواصل`, late.map(s => row({ av: avatar(s, 'r'), t: esc(s.name) + (s.tg ? ` <span class="tgu">@${esc(s.tg)}</span>` : ''), s: esc(wstat(s)[0]), sc: 'rd', act: 'stu', data: `data-s="${s.id}"` })), { hc: 'rd' });
   h += sec('لم تتواصل معهم هذا الأسبوع', wait.map(s => row({ av: avatar(s), t: esc(s.name), s: esc(wstat(s)[0]), act: 'stu', data: `data-s="${s.id}"` })));
   const up = L.filter(s => s.next && dd(s.next) > 1 && dd(s.next) < 14).sort((a, b) => new Date(a.next) - new Date(b.next));
   h += sec('المواعيد القادمة', up.map(s => row({ av: avatar(s), t: esc(s.name), s: `${fd(s.next)}، ${ft(s.next)}`, act: 'stu', data: `data-s="${s.id}"` })));
@@ -404,7 +467,7 @@ function vHome() {
 function groupStats(g) {
   const L = DB.students.filter(s => s.group === g.id), ws = weekStart(), we = new Date(+ws + 7 * DAY);
   const met = L.filter(s => metIn(s, ws, we)).length, late = L.filter(s => wstat(s)[1] === 'late').length, plan = L.filter(s => wstat(s)[1] === 'plan').length;
-  const in14 = L.filter(s => lastContact(s) && now() - lastContact(s) <= 14 * DAY).length;
+  const in14 = L.filter(s => lastContact(s) && now() - lastContact(s) <= LATE() * DAY).length;
   const r = L.length ? in14 / L.length : 1;
   const health = !L.length ? ['بلا طلاب', ''] : r >= .75 ? ['منتظمة', 'c0'] : r >= .4 ? ['تحتاج متابعة', 'c2'] : ['مقصّرة وتحتاج تدخلًا', 'c3'];
   return { L, met, late, plan, in14, health };
@@ -415,21 +478,28 @@ function vBoard() {
   const meetsW = all.reduce((n, s) => n + s.meets.filter(m => !m.cancel && new Date(m.at) >= ws).length, 0);
   const pend = DB.users.filter(u => u.role === 'pending');
   let h = navbar('اللوحة', { sub: `${DB.sem ? esc(DB.sem) + ' · ' : ''}الأسبوع من ${fd(ws)}` }) + '<div class="body">';
-  h += `<div class="tiles"><div class="tile"><b>${all.length}</b><span>طالبًا</span></div><div class="tile ok"><b>${met}</b><span>تواصلوا هذا الأسبوع</span></div><div class="tile"><b>${meetsW}</b><span>لقاءً هذا الأسبوع</span></div><div class="tile bad"><b>${late}</b><span>متأخرًا أكثر من أسبوعين</span></div></div>`;
+  h += `<div class="tiles"><div class="tile"><b>${all.length}</b><span>طالبًا</span></div><div class="tile ok"><b>${met}</b><span>تواصلوا هذا الأسبوع</span></div><div class="tile"><b>${meetsW}</b><span>لقاءً هذا الأسبوع</span></div><div class="tile bad"><b>${late}</b><span>متأخرًا أكثر من ${LATE()} يومًا</span></div></div>`;
   h += sec('طلبات الدخول', pend.map(u => row({ icon: 'user', ic: 'o', t: esc(u.name) + (u.tg ? ` <span class="tgu">@${esc(u.tg)}</span>` : ''), s: DB.groups.some(g => g.mentor === u.id) ? `مسجّل في القائمة: ${esc(DB.groups.filter(g => g.mentor === u.id).map(g => g.name).join('، '))}` : 'غير مسجّل في قائمة المربين', act: 'approve', data: `data-u="${u.id}"` })), { hc: 'rd' });
-  h += sec('المجموعات', DB.groups.map(g => { const st = groupStats(g), m = U(g.mentor); return row({ t: `${esc(g.name)} <span class="chip ${st.health[1]}">${st.health[0]}</span>`, s: `${m ? esc(m.name) : 'بلا مربٍّ'} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع${st.plan ? ` · ${st.plan} مواعيد قادمة` : ''}${st.late ? ` · ${st.late} متأخرون` : ''}`, act: 'grp', data: `data-g="${g.id}"` }); }), { f: 'منتظمة: تواصل المربي مع ثلاثة أرباع طلابه فأكثر خلال أسبوعين. تحتاج متابعة: من الخُمسين إلى ثلاثة الأرباع. مقصّرة: أقل من ذلك.' });
+  const gsub = (g, st) => { const m = U(g.mentor); return `${m ? esc(m.name) : 'بلا مربٍّ'} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع${st.plan ? ` · ${st.plan} مواعيد قادمة` : ''}${st.late ? ` · ${st.late} متأخرون` : ''}`; };
+  const hfoot = `منتظمة: تواصل المربي مع ثلاثة أرباع طلابه فأكثر خلال ${LATE()} يومًا. تحتاج متابعة: من الخُمسين إلى ثلاثة الأرباع. مقصّرة: أقل من ذلك.`;
+  if (desk && DB.groups.length) h += `<section class="sec"><div class="hd">المجموعات</div><div class="gcards">${DB.groups.map(g => { const st = groupStats(g); return `<div class="gcard"><button class="gh" data-a="grp" data-g="${g.id}"><span class="tx"><b>${esc(g.name)} <span class="chip ${st.health[1]}">${st.health[0]}</span></b><small>${gsub(g, st)}</small></span>${ic('chev', 'chev')}</button>${st.L.length ? wkTable(st.L) : '<div class="empty">لا طلاب في هذه المجموعة.</div>'}</div>`; }).join('')}</div><div class="ft">${hfoot}</div></section>`;
+  else h += sec('المجموعات', DB.groups.map(g => { const st = groupStats(g), m = U(g.mentor); return row({ t: `${esc(g.name)} <span class="chip ${st.health[1]}">${st.health[0]}</span>`, s: `${m ? esc(m.name) : 'بلا مربٍّ'} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع${st.plan ? ` · ${st.plan} مواعيد قادمة` : ''}${st.late ? ` · ${st.late} متأخرون` : ''}`, act: 'grp', data: `data-g="${g.id}"` }); }), { f: `منتظمة: تواصل المربي مع ثلاثة أرباع طلابه فأكثر خلال ${LATE()} يومًا. تحتاج متابعة: من الخُمسين إلى ثلاثة الأرباع. مقصّرة: أقل من ذلك.` });
   if (!DB.groups.length) h += `<div class="empty">لا توجد مجموعات بعد. ابدأ من «الإدارة» بإضافة المجموعات والمربين والطلاب.</div>`;
   const choice = DB.fields.filter(f => f.opts && f.opts.length);
-  if (all.length) h += `<section class="sec"><div class="hd">الخانات: آخر اختيار لكل طالب</div>${choice.map(f => { const cnt = {}; let n = 0; all.forEach(s => { const c = lastCh(s, f.id); if (c) { cnt[c] = (cnt[c] || 0) + 1; n++; } }); return `<div class="grp stat"><div class="row ni"><span class="tx"><b>${esc(f.name)}</b><small>${n ? `قُيِّم ${n} من ${all.length} طلاب` : 'لم يُقيَّم أحد بعد'}</small></span></div>${n ? f.opts.map(o => `<div class="bar2"><span>${esc(o)}</span><i class="${chCls(f, o)}" style="width:${Math.round(100 * (cnt[o] || 0) / n)}%"></i><b>${cnt[o] || 0}</b></div>`).join('') : ''}</div>`; }).join('<div style="height:10px"></div>')}</section>`;
+  if (all.length) h += `<section class="sec"><div class="hd">الخانات: آخر اختيار لكل طالب</div><div class="statg">${choice.map(f => { const cnt = {}; let n = 0; all.forEach(s => { const c = lastCh(s, f.id); if (c) { cnt[c] = (cnt[c] || 0) + 1; n++; } }); return `<div class="grp stat"><div class="row ni"><span class="tx"><b>${esc(f.name)}</b><small>${n ? `قُيِّم ${n} من ${all.length} طلاب` : 'لم يُقيَّم أحد بعد'}</small></span></div>${n ? f.opts.map(o => `<div class="bar2"><span>${esc(o)}</span><i class="${chCls(f, o)}" style="width:${Math.round(100 * (cnt[o] || 0) / n)}%"></i><b>${cnt[o] || 0}</b></div>`).join('') : ''}</div>`; }).join('')}</div></section>`;
   const nf = DB.fields.filter(f => !(f.opts && f.opts.length));
   if (all.length) h += sec('خانات الملاحظات: عدد الطلاب الذين كُتب عنهم', nf.map(f => { const n = all.filter(s => notesOf(s, f.id).length).length; return row({ t: esc(f.name), v: `${n} من ${all.length}` }); }));
   return h + foot() + '</div>';
 }
-function groupSheet(g) {
-  const st = groupStats(g), m = U(g.mentor), ws = weekStart(), W = [3, 2, 1, 0].map(k => new Date(+ws - k * 7 * DAY));
+function wkTable(L) {
+  const ws = weekStart(), W = [3, 2, 1, 0].map(k => new Date(+ws - k * 7 * DAY));
   const cell = (s, w) => { const e = new Date(+w + 7 * DAY); if (metIn(s, w, e)) return '<td class="y">تم</td>'; if (s.next && new Date(s.next) >= w && new Date(s.next) < e) return new Date(s.next) >= now() ? '<td class="p">موعد</td>' : '<td class="n">فات</td>'; return '<td class="n">—</td>'; };
-  sheet(g.name, sec('', [row({ t: 'المربي', v: m ? esc(m.name) : 'بلا مربٍّ' }), row({ t: 'الحالة', v: `<span class="chip ${st.health[1]}">${st.health[0]}</span>` }), row({ t: 'تواصل خلال أسبوعين', v: `${st.in14} من ${st.L.length}` })]) +
-    (st.L.length ? `<section class="sec"><div class="hd">التواصل في آخر أربعة أسابيع</div><div class="grp tw"><table class="wk"><thead><tr><th>الطالب</th>${W.map((w, i) => `<th>${i === 3 ? 'هذا الأسبوع' : `${w.getDate()} ${MN[w.getMonth()]}`}</th>`).join('')}</tr></thead><tbody>${st.L.map(s => `<tr data-a="stu" data-s="${s.id}"><td>${esc(s.name)}</td>${W.map(w => cell(s, w)).join('')}</tr>`).join('')}</tbody></table></div></section>` : '') +
+  return `<div class="grp tw"><table class="wk"><thead><tr><th>الطالب</th>${W.map((w, i) => `<th>${i === 3 ? 'هذا الأسبوع' : `${w.getDate()} ${MN[w.getMonth()]}`}</th>`).join('')}</tr></thead><tbody>${L.map(s => `<tr data-a="stu" data-s="${s.id}"><td>${esc(s.name)}</td>${W.map(w => cell(s, w)).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function groupSheet(g) {
+  const st = groupStats(g), m = U(g.mentor);
+  sheet(g.name, sec('', [row({ t: 'المربي', v: m ? esc(m.name) : 'بلا مربٍّ' }), row({ t: 'الحالة', v: `<span class="chip ${st.health[1]}">${st.health[0]}</span>` }), row({ t: `تواصل خلال ${LATE()} يومًا`, v: `${st.in14} من ${st.L.length}` })]) +
+    (st.L.length ? `<section class="sec"><div class="hd">التواصل في آخر أربعة أسابيع</div>${wkTable(st.L)}</section>` : '') +
     sec('الطلاب هذا الأسبوع', st.L.map(stRow)), { cancel: 'إغلاق' });
 }
 
@@ -462,11 +532,11 @@ function vStudents() {
   const L = mine().filter(s => !q || s.name.includes(q) || (s.tg || '').includes(q));
   const adm = isAdmin();
   let body;
-  if (stView === 'table') body = L.length ? stTable(L) : '';
+  if (curView() === 'table') body = L.length ? stTable(L) : '';
   else if (adm) body = DB.groups.map(g => { const gl = L.filter(s => s.group === g.id); const st = groupStats(g); return gl.length ? sec(`${esc(g.name)} · ${esc((U(g.mentor) || { name: 'بلا مربٍّ' }).name)} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع`, gl.map(stRow)) : ''; }).join('') + sec('بلا مجموعة', L.filter(s => !G(s.group)).map(stRow));
   else body = sec('', L.map(stRow));
   return navbar('الطلاب', { sub: `${mine().length} طلاب`, lead: bellBtn(), trail: adm ? `<button class="nb" data-a="stnew" aria-label="إضافة طالب">${ic('plus')}</button>` : '' }) +
-    `<div class="search">${ic('search')}<input id="q" type="search" placeholder="ابحث باسم الطالب أو معرّفه" value="${esc(q)}" aria-label="بحث"></div><div class="body ${stView === 'table' ? 'wide' : ''}"><div class="seg">${[['list', 'قائمة'], ['table', 'جدول شامل']].map(x => `<button class="${stView === x[0] ? 'on' : ''}" data-a="stv" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>${body || '<div class="empty">لا يوجد طلاب.</div>'}</div>`;
+    `<div class="search">${ic('search')}<input id="q" type="search" placeholder="ابحث باسم الطالب أو معرّفه" value="${esc(q)}" aria-label="بحث"></div><div class="body ${curView() === 'table' ? 'wide' : ''}"><div class="seg">${[['list', 'قائمة'], ['table', 'جدول شامل']].map(x => `<button class="${curView() === x[0] ? 'on' : ''}" data-a="stv" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>${body || '<div class="empty">لا يوجد طلاب.</div>'}</div>`;
 }
 
 /* ---------- صفحة الطالب ---------- */
@@ -475,17 +545,18 @@ function vStudent() {
   const w = wstat(s), back = { home: 'اليوم', cal: 'التقويم', st: 'الطلاب', board: 'اللوحة' }[from] || 'رجوع';
   let h = navbar(s.name, { small: 1, lead: `<button class="nb" data-a="back">${ic('back')}${back}</button>`, trail: `<button class="nb" data-a="stedit" data-s="${s.id}">تعديل</button>` }) + `<div class="body"><div class="who">${avatar(s, avCls(w[1]))}<h1>${esc(s.name)}</h1>${s.tg ? `<p dir="ltr">@${esc(s.tg)}</p>` : ''}<p class="${w[1] === 'late' ? 'rdt' : w[1] === 'ok' ? 'okt' : ''}">${esc(w[0])}</p>${infoLine(s) ? `<p>${esc(infoLine(s))}</p>` : ''}<p>${esc(groupName(s.group))}${isAdmin() && mentorOfS(s) ? ' · ' + esc(mentorOfS(s).name) : ''}${s.next ? ` · الموعد القادم: ${fd(s.next)}، ${ft(s.next)}` : ''}</p></div>`;
   h += `<div class="quick"><button data-a="start" data-s="${s.id}">${ic('play')}ابدأ لقاءً</button><button data-a="sched" data-s="${s.id}">${ic('cal')}الموعد</button><button data-a="msg" data-s="${s.id}">${ic('send')}راسله</button></div>`;
-  h += `<div class="seg">${[['fields', 'الخانات'], ['all', 'العرض الشامل'], ['meets', 'اللقاءات']].map(x => `<button class="${seg === x[0] ? 'on' : ''}" data-a="seg" data-g="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+  h += `<div class="seg">${[['fields', 'الخانات'], ['all', 'العرض الشامل']].concat(desk ? [] : [['meets', 'اللقاءات']]).map(x => `<button class="${(desk && seg === 'meets' ? 'fields' : seg) === x[0] ? 'on' : ''}" data-a="seg" data-g="${x[0]}">${x[1]}</button>`).join('')}</div>`;
   const VF = visFields(s);
-  if (seg === 'fields') h += DB.cats.map(c => sec(esc(c.name), VF.filter(f => f.c === c.id).map(f => { const N = notesOf(s, f.id), ch = lastCh(s, f.id), t = [...N].reverse().find(n => n.text); return row({ t: esc(f.name), s: t ? esc(t.text) : '', tail: (ch ? chip(f, ch) : '') + (N.length ? `<span class="cnt">${N.length}</span>` : ''), act: 'fld', data: `data-s="${s.id}" data-f="${f.id}"` }); }))).join('');
-  else if (seg === 'all') {
+  const sg = desk && seg === 'meets' ? 'fields' : seg;
+  const meetsHtml = () => { const M = [...s.meets].sort((a, b) => new Date(b.at) - new Date(a.at)); return (M.length ? sec(desk ? 'اللقاءات' : '', M.map(m => row({ t: fdy(m.at) + ' · ' + ft(m.at), s: m.cancel ? `لم يتم${m.sum ? ': ' + esc(m.sum) : ''}` : `${esc(m.mode)} · ${m.dur} دقيقة`, sc: m.cancel ? 'rd' : '', act: 'meetv', data: `data-s="${s.id}" data-m="${m.id}"` }))) : '<div class="empty">لم يُسجَّل أي لقاء بعد.</div>') + sec('', [row({ icon: 'plus', t: 'تسجيل لقاء سابق', cls: 'act', act: 'meetnew', nochev: 1, data: `data-s="${s.id}"` })]); };
+  let main = '';
+  if (sg === 'fields') main += DB.cats.map(c => sec(esc(c.name), VF.filter(f => f.c === c.id).map(f => { const N = notesOf(s, f.id), ch = lastCh(s, f.id), t = [...N].reverse().find(n => n.text); return row({ t: esc(f.name), s: t ? esc(t.text) : '', tail: (ch ? chip(f, ch) : '') + (N.length ? `<span class="cnt">${N.length}</span>` : ''), act: 'fld', data: `data-s="${s.id}" data-f="${f.id}"` }); }))).join('');
+  else if (sg === 'all') {
     const empty = [];
     const body = DB.cats.map(c => { const parts = VF.filter(f => f.c === c.id).map(f => { const N = notesOf(s, f.id); if (!N.length) { empty.push(f.name); return ''; } return `<div class="ax1"><button class="axh" data-a="fld" data-s="${s.id}" data-f="${f.id}"><span>${esc(f.name)} ${chip(f, lastCh(s, f.id))}</span><span class="plus">${ic('plus')}</span></button>${N.map(n => `<button class="np" data-a="nedit" data-s="${s.id}" data-n="${n.id}"><span class="dt">${fdy(n.at)}${n.ch ? ' · ' + esc(n.ch) : ''}</span>${esc(n.text || '')}</button>`).join('')}</div>`; }).join(''); return parts ? `<section class="full"><h4>${esc(c.name)}</h4>${parts}</section>` : ''; }).join('');
-    h += (body || '<div class="empty">لم يُكتب عن هذا الطالب شيء بعد.</div>') + (empty.length && body ? sec('خانات لم يُكتب فيها بعد', [`<div class="note"><p class="mut">${empty.map(esc).join('، ')}</p></div>`]) : '');
-  } else {
-    const M = [...s.meets].sort((a, b) => new Date(b.at) - new Date(a.at));
-    h += (M.length ? sec('', M.map(m => row({ t: fdy(m.at) + ' · ' + ft(m.at), s: m.cancel ? `لم يتم${m.sum ? ': ' + esc(m.sum) : ''}` : `${esc(m.mode)} · ${m.dur} دقيقة`, sc: m.cancel ? 'rd' : '', act: 'meetv', data: `data-s="${s.id}" data-m="${m.id}"` }))) : '<div class="empty">لم يُسجَّل أي لقاء بعد.</div>') + sec('', [row({ icon: 'plus', t: 'تسجيل لقاء سابق', cls: 'act', act: 'meetnew', nochev: 1, data: `data-s="${s.id}"` })]);
-  }
+    main += (body || '<div class="empty">لم يُكتب عن هذا الطالب شيء بعد.</div>') + (empty.length && body ? sec('خانات لم يُكتب فيها بعد', [`<div class="note"><p class="mut">${empty.map(esc).join('، ')}</p></div>`]) : '');
+  } else main += meetsHtml();
+  h += desk ? `<div class="two"><div class="c1">${main}</div><div class="c2">${meetsHtml()}</div></div>` : main;
   return h + '</div>';
 }
 
@@ -494,10 +565,12 @@ function vMore() {
   const mode = document.documentElement.dataset.mode || 'auto', me = DB.me, adm = isAdmin();
   let h = navbar(adm ? 'الإدارة' : 'المزيد', { lead: bellBtn() }) + `<div class="body">${sec('', [row({ av: `<span class="av" style="width:56px;height:56px;font-size:22px">${esc((me.name || '؟').replace(/^أ\.\s*/, '')[0])}</span>`, t: esc(me.name), s: adm ? 'مسؤول المسار' : `مربي ${esc(DB.groups.map(g => g.name).join('، ') || '، ولم تُسند إليه مجموعة بعد')}`, act: 'meedit' })])}`;
   if (adm) {
-    h += sec('البيانات', [row({ icon: 'users', t: 'المجموعات والمربون', s: `${DB.groups.length} مجموعات · ${DB.users.filter(u => u.role === 'mentor').length} مربين مفعّلين`, act: 'groups' }), row({ icon: 'upload', t: 'رفع قوائم المربين والطلاب', s: 'بالنسخ من جدول ثم اللصق', act: 'import' }), row({ icon: 'list', t: 'خانات اللقاء وخياراتها', s: `${DB.fields.length} خانة في ${DB.cats.length} مجموعات`, act: 'fieldsadm' }), row({ icon: 'cal', ic: 'g', t: 'الفصل الحالي', v: esc(DB.sem || 'لم يُحدد'), act: 'semedit' })]);
-    h += sec('', [row({ icon: 'bell', ic: 'p', t: 'أرسل تنبيهًا للمربين', act: 'notifnew' }), row({ icon: 'sheet', ic: 'g', t: 'تصدير كل البيانات إلى جدول جوجل', act: 'export' })]);
+    const unreg = DB.students.length - regCount(DB.students);
+    h += sec('البيانات', [row({ icon: 'users', t: 'المجموعات والمربون', s: `${DB.groups.length} مجموعات · ${DB.users.filter(u => u.role === 'mentor').length} مربين مفعّلين`, act: 'groups' }), row({ icon: 'user', ic: 'o', t: 'الطلاب', s: `${DB.students.length} طلاب · ${unreg} لم يسجّلوا حسابهم بعد`, act: 'stmgr' }), row({ icon: 'list', t: 'خانات اللقاء وخياراتها', s: `${DB.fields.length} خانة في ${DB.cats.length} مجموعات`, act: 'fieldsadm' }), row({ icon: 'cal', ic: 'g', t: 'الفصل الحالي', v: esc(DB.sem || 'لم يُحدد'), act: 'semedit' })]);
+    h += sec('البوت', [row({ icon: 'send', ic: 'p', t: 'البوت: النصوص والإعدادات', act: 'bot' }), row({ icon: 'bell', ic: 'p', t: 'أرسل تنبيهًا للمربين', act: 'notifnew' })]);
+    h += sec('', [row({ icon: 'sheet', ic: 'g', t: 'تصدير كل البيانات إلى جدول جوجل', act: 'export' }), row({ icon: 'upload', ic: 'g', t: 'استيراد جماعي من ملف التسجيل', act: 'import' })]);
   } else {
-    h += sec('تذكيرات تيليجرام', [['day', 'قبل اللقاء بيوم'], ['morning', 'صباح يوم اللقاء'], ['hour', 'قبل اللقاء بساعة']].map(([k, t]) => `<label class="row ni"><span class="tx"><b>${t}</b></span><input type="checkbox" class="msw" data-r="${k}" ${(me.remind || {})[k] !== false ? 'checked' : ''}></label>`), { f: 'وتصلك كل أحد قائمة بالطلاب الذين يحتاجون تواصلًا هذا الأسبوع، وتنبيه خاص بكل طالب مضى على آخر تواصل معه أكثر من أسبوعين.' });
+    h += sec('تذكيرات تيليجرام', [['day', 'قبل اللقاء بيوم'], ['morning', 'صباح يوم اللقاء'], ['hour', 'قبل اللقاء بساعة']].map(([k, t]) => `<label class="row ni"><span class="tx"><b>${t}</b></span><input type="checkbox" class="msw" data-r="${k}" ${(me.remind || {})[k] !== false ? 'checked' : ''}></label>`), { f: `وتصلك كل أسبوع قائمة بالطلاب الذين يحتاجون تواصلًا هذا الأسبوع، وتنبيه خاص بكل طالب مضى على آخر تواصل معه أكثر من ${LATE()} يومًا.` });
     h += sec('', [row({ icon: 'bell', ic: 'p', t: 'التنبيهات', v: unread() ? `${unread()} جديدة` : '', act: 'notifs' })]);
   }
   h += `<section class="sec"><div class="hd">المظهر</div><div class="seg"><button class="${mode === 'light' ? 'on' : ''}" data-a="mode" data-m="light">نهاري</button><button class="${mode === 'dark' ? 'on' : ''}" data-a="mode" data-m="dark">ليلي</button><button class="${mode === 'auto' ? 'on' : ''}" data-a="mode" data-m="auto">حسب الجهاز</button></div></section>`;
@@ -506,10 +579,12 @@ function vMore() {
 
 /* ---------- العرض ---------- */
 function render() {
+  document.body.classList.toggle('desk', desk);
   $('#tabsin').innerHTML = tabsFor().map(t => `<button class="${tab === t[0] && !stu ? 'on' : ''}" data-a="tab" data-t="${t[0]}">${ic(t[2])}${t[1]}</button>`).join('');
   $('#app').innerHTML = stu ? vStudent() : tab === 'home' ? vHome() : tab === 'board' ? vBoard() : tab === 'cal' ? vCal() : tab === 'st' ? vStudents() : vMore();
   const qi = $('#q'); if (qi) qi.addEventListener('input', () => { q = qi.value; const p = qi.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); });
 }
+MQ.addEventListener('change', e => { desk = e.matches; if (DB) render(); });
 addEventListener('scroll', () => { const n = $('#nav'); if (n) n.classList.toggle('sc', scrollY > 30); }, { passive: true });
 
 /* ---------- أوراق الطالب ---------- */
@@ -544,11 +619,12 @@ function meetSheet(s, m, isNew) {
     (isNew ? '' : sec('ما سُجِّل فيه', N.map(n => `<button class="note nbtn" data-a="nedit" data-s="${s.id}" data-n="${n.id}"><small>${esc(fName(n.f))}${n.ch ? ' · ' + esc(n.ch) : ''}</small><p>${esc(n.text || '')}</p></button>`)) + sec('', [row({ t: 'حذف اللقاء', cls: 'dng', act: 'mdel', nochev: 1, data: `data-s="${s.id}" data-m="${m.id}"` })])),
     { done: () => { const ds = $('#md').value, ts = $('#mt').value; if (ds) m.at = iso(fromInputs(ds, ts || '20:00')); m.mode = $('#mm').value; m.dur = +$('#mdur').value || 0; m.cancel = $('#mx').checked; m.sum = $('#ms').value.trim(); if (isNew) s.meets.push(m); N.forEach(n => n.at = m.at); saveStudent(s); toast(isNew ? 'سُجِّل اللقاء' : 'عُدِّل اللقاء'); render(); } });
 }
-function studentSheet(s) {
-  const isNew = !s; s = s || { id: uid('s'), name: '', tg: '', group: (DB.groups[0] || {}).id || null, notes: [], meets: [], next: null, created: iso(now()) };
-  sheet(isNew ? 'طالب جديد' : 'بيانات الطالب', sec('', [field('الاسم', inp('sn', s.name)), field('تيليجرام', inp('stg', s.tg, 'text', 'dir="ltr" placeholder="username" autocapitalize="off"'))].concat(isAdmin() ? [field('البريد', inp('sem2', (s.info || {}).email || '', 'email', 'dir="ltr"')), field('الدولة', inp('sco', (s.info || {}).country || '')), field('الهاتف', inp('sph', (s.info || {}).phone || '', 'tel', 'dir="ltr"')), field('تاريخ الميلاد', inp('sbd', (s.info || {}).birth || '', 'text', 'dir="ltr" placeholder="dd/mm/yyyy"'))] : (s.info && (s.info.email || s.info.phone) ? [row({ t: 'البريد', v: esc(s.info.email || '—') }), row({ t: 'الهاتف', v: esc(s.info.phone || '—') }), row({ t: 'تاريخ الميلاد', v: esc(s.info.birth || '—') })] : [])).concat(isAdmin() ? [`<label class="row ni fld"><span class="tx lbl"><b>المجموعة</b></span>${sel('sgr', DB.groups.map(g => [g.id, g.name]), s.group)}</label>`] : [])) +
+let SMback = false;
+function studentSheet(s, o = {}) {
+  SMback = !!o.back; const isNew = !s; s = s || { id: uid('s'), name: '', tg: '', group: o.gid !== undefined ? o.gid : (DB.groups[0] || {}).id || null, notes: [], meets: [], next: null, created: iso(now()) };
+  sheet(isNew ? 'طالب جديد' : 'بيانات الطالب', sec('', [field('الاسم', inp('sn', s.name)), field('تيليجرام', inp('stg', s.tg, 'text', 'dir="ltr" placeholder="username" autocapitalize="off"'))].concat(isAdmin() ? [field('البريد', inp('sem2', (s.info || {}).email || '', 'email', 'dir="ltr"')), field('الدولة', inp('sco', (s.info || {}).country || '')), field('الهاتف', inp('sph', (s.info || {}).phone || '', 'tel', 'dir="ltr"')), field('تاريخ الميلاد', inp('sbd', (s.info || {}).birth || '', 'text', 'dir="ltr" placeholder="dd/mm/yyyy"'))] : (s.info && (s.info.email || s.info.phone) ? [row({ t: 'البريد', v: esc(s.info.email || '—') }), row({ t: 'الهاتف', v: esc(s.info.phone || '—') }), row({ t: 'تاريخ الميلاد', v: esc(s.info.birth || '—') })] : [])).concat(isAdmin() ? [`<label class="row ni fld"><span class="tx lbl"><b>المجموعة</b></span>${sel('sgr', (G(s.group) ? [] : [['', 'بلا مجموعة']]).concat(DB.groups.map(g => [g.id, g.name])), s.group || '')}</label>`] : [])) +
     (isAdmin() && !isNew ? sec('', [row({ t: 'حذف الطالب', cls: 'dng', act: 'sdel', nochev: 1, data: `data-s="${s.id}"` })]) : ''),
-    { done: () => { const n = $('#sn').value.trim(); if (!n) { toast('اكتب اسم الطالب'); return false; } s.name = n; s.tg = $('#stg').value.trim().replace(/^@/, ''); if ($('#sgr')) s.group = $('#sgr').value; if ($('#sem2')) s.info = Object.assign({}, s.info, { email: $('#sem2').value.trim().toLowerCase(), country: $('#sco').value.trim(), phone: $('#sph').value.trim(), birth: $('#sbd').value.trim() }); if (isNew) DB.students.push(s); saveStudent(s); toast(isNew ? 'أُضيف الطالب' : 'حُفظ'); render(); } });
+    { done: () => { const n = $('#sn').value.trim(); if (!n) { toast('اكتب اسم الطالب'); return false; } s.name = n; s.tg = $('#stg').value.trim().replace(/^@/, ''); if ($('#sgr')) s.group = $('#sgr').value || null; if ($('#sem2')) s.info = Object.assign({}, s.info, { email: $('#sem2').value.trim().toLowerCase(), country: $('#sco').value.trim(), phone: $('#sph').value.trim(), birth: $('#sbd').value.trim() }); if (isNew) DB.students.push(s); saveStudent(s); toast(isNew ? 'أُضيف الطالب' : 'حُفظ'); render(); if (SMback) setTimeout(stmgrSheet, 380); } });
 }
 
 /* ---------- شاشة اللقاء ---------- */
@@ -581,13 +657,14 @@ function endMeet() {
 /* ---------- إدارة: المجموعات والمربون ---------- */
 const roleText = u => !u ? '' : u.role === 'mentor' ? 'حسابه مفعّل' : u.role === 'pending' ? 'ينتظر موافقتك' : u.role === 'admin' ? 'مسؤول' : 'لم يدخل البوت بعد';
 function groupsSheet() {
-  resheet('المجموعات والمربون', sec('', DB.groups.map(g => { const m = U(g.mentor); return row({ t: esc(g.name), s: `${m ? `${esc(m.name)}${m.tg ? ' @' + esc(m.tg) : ''} · ${roleText(m)}` : 'بلا مربٍّ'} · ${DB.students.filter(s => s.group === g.id).length} طلاب`, act: 'gedit', data: `data-g="${g.id}"` }); }).concat([row({ icon: 'plus', t: 'إضافة مجموعة', cls: 'act', act: 'gedit', nochev: 1 })])) +
+  resheet('المجموعات والمربون', sec('', DB.groups.map(g => { const m = U(g.mentor), L = DB.students.filter(s => s.group === g.id); return row({ t: esc(g.name), s: `${m ? `${esc(m.name)}${m.tg ? ' <span class="tgu">@' + esc(m.tg) + '</span>' : ''} · ${roleText(m)}` : 'بلا مربٍّ'}<br>سجّل ${regCount(L)} من ${L.length} طلاب`, act: 'gedit', data: `data-g="${g.id}"`, tail: g.join ? `<span class="pillb" data-a="copyjoin" data-g="${g.id}" role="button">نسخ الرابط</span>` : '' }); }).concat([row({ icon: 'plus', t: 'إضافة مجموعة', cls: 'act', act: 'gedit', nochev: 1 })])) +
     sec('المسؤولون', DB.users.filter(u => u.role === 'admin').map(u => row({ t: esc(u.name), s: u.tg ? '@' + esc(u.tg) : '' }))), { cancel: 'إغلاق' });
 }
 function groupEdit(g) {
-  const isNew = !g; g = g || { id: uid('g'), name: '', mentor: null }; const m = U(g.mentor) || null;
+  const isNew = !g; g = g || { id: uid('g'), name: '', mentor: null }; const m = U(g.mentor) || null, L = DB.students.filter(s => s.group === g.id);
   sheet(isNew ? 'مجموعة جديدة' : g.name, sec('', [field('اسم المجموعة', inp('gn', g.name))]) +
     sec('المربي', [field('الاسم', inp('mn', m ? m.name : '')), field('تيليجرام', inp('mtg', m ? m.tg : '', 'text', 'dir="ltr" placeholder="username" autocapitalize="off"'))].concat(m ? [row({ t: 'حالة الحساب', v: roleText(m) })] : []), { f: 'يدخل المربي بإرسال /start إلى البوت من حسابه، فيصلك طلبه للموافقة.' }) +
+    (!isNew && g.join ? sec('رابط تسجيل الطلاب', [`<div class="row ni joinr"><span class="tx"><small class="lnk" dir="ltr">${esc(g.join)}</small><b>سجّل ${regCount(L)} من ${L.length} طلاب</b></span><button class="pillb" data-a="copyjoin" data-g="${g.id}">نسخ الرابط</button></div>`]) : '') +
     (m && m.role === 'pending' ? sec('', [row({ t: 'وافق على دخوله', cls: 'act', act: 'uok', nochev: 1, data: `data-u="${m.id}"` })]) : '') +
     (m ? sec('', [row({ t: 'اجعله مسؤولًا', act: 'uadm', nochev: 1, data: `data-u="${m.id}"` }), row({ t: 'إيقاف حساب المربي', cls: 'dng', act: 'udel', nochev: 1, data: `data-u="${m.id}"` })]) : '') +
     (isNew ? '' : sec('', [row({ t: 'حذف المجموعة', cls: 'dng', act: 'gdel', nochev: 1, data: `data-g="${g.id}"` })])),
@@ -598,16 +675,52 @@ function approveSheet(u) {
   sheet('طلب دخول', sec('', [row({ t: esc(u.name), s: u.tg ? '@' + esc(u.tg) : '' })]) + `<section class="sec"><div class="hd">يدخل مربيًا لمجموعة</div><div class="grp"><label class="row ni fld">${sel('apg', [['', 'المجموعة المسجّل لها']].concat(DB.groups.map(g => [g.id, g.name + (g.mentor && g.mentor !== u.id ? ' (لها مربٍّ)' : '')])), (DB.groups.find(g => g.mentor === u.id) || {}).id || '')}</label></div></section>` + sec('', [row({ t: 'رفض الطلب', cls: 'dng', act: 'udel', nochev: 1, data: `data-u="${u.id}"` })]),
     { doneT: 'وافق', done: () => { (async () => { try { const gid = $('#apg') && $('#apg').value; if (gid) { const g = G(gid); await save('saveGroup', { id: g.id, name: g.name, mentor: u.id }); } await save('saveUser', { id: u.id, role: 'mentor' }); await reload(); toast('تمت الموافقة، ووصلته رسالة من البوت'); } catch (_) {} })(); } });
 }
-/* ---------- إدارة: رفع القوائم ---------- */
-const impSeg = kind => `<div class="seg">${[['mentors', 'المربون'], ['roster', 'ملف التسجيل'], ['students', 'الطلاب ومعرّفاتهم']].map(x => `<button class="${kind === x[0] ? 'on' : ''}" data-a="impk" data-k="${x[0]}">${x[1]}</button>`).join('')}</div>`;
-function importSheet(kind = 'students') {
-  if (kind === 'roster') return resheet('رفع القوائم', impSeg(kind) + `<section class="sec"><div class="hd">المجموعة</div><div class="grp"><label class="row ni fld">${sel('rg', DB.groups.map(g => [g.name, g.name]).concat([['__new', 'مجموعة جديدة…']]), (DB.groups[0] || {}).name || '__new')}</label>${field('اسم المجموعة الجديدة', inp('rgn', ''))}</div></section>` +
+/* ---------- إدارة: استيراد جماعي ---------- */
+const impSeg = kind => `<div class="seg">${[['roster', 'ملف التسجيل'], ['mentors', 'المربون']].map(x => `<button class="${kind === x[0] ? 'on' : ''}" data-a="impk" data-k="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+function importSheet(kind = 'roster') {
+  if (kind === 'roster') return resheet('استيراد جماعي', impSeg(kind) + `<section class="sec"><div class="hd">المجموعة</div><div class="grp"><label class="row ni fld">${sel('rg', DB.groups.map(g => [g.name, g.name]).concat([['__new', 'مجموعة جديدة…']]), (DB.groups[0] || {}).name || '__new')}</label>${field('اسم المجموعة الجديدة', inp('rgn', ''))}</div></section>` +
     sec('انسخ الصفوف من ملف تسجيل الطلاب كما هي: البريد، الاسم، الجنس، الدولة، الهاتف، تاريخ الميلاد', [`<textarea class="ta lg" id="imp" dir="auto" aria-label="القائمة"></textarea>`], { f: 'الطالب المسجّل من قبل في المجموعة نفسها تُحدَّث بياناته ولا يُضاف مرة ثانية.' }),
     { doneT: 'رفع', done: () => { const gn = $('#rg').value === '__new' ? $('#rgn').value.trim() : $('#rg').value; if (!gn) { toast('اختر المجموعة أو اكتب اسمها'); return false; } const rows = $('#imp').value.split(/\r?\n/).map(l => l.split(/\t/).map(x => x.trim())).filter(r => r.join('') && !/البريد/.test(r[0])).map(r => r.slice(0, 6).concat(Array(Math.max(0, 6 - r.length)).fill('')).concat([gn])); if (!rows.length) { toast('الصق الصفوف أولًا'); return false; } (async () => { try { const r = await save('importRows', 'roster', rows); await reload(); toast(`أُضيف ${r.added}، وحُدِّث ${r.updated}`); } catch (_) {} })(); } });
-  const ex = kind === 'mentors' ? 'المجموعة 1  محمد أحمد  @mohammad' : 'يوسف سالم  @yusuf  المجموعة 1';
-  resheet('رفع القوائم', impSeg(kind) +
-    sec(kind === 'mentors' ? 'كل سطر: اسم المجموعة، ثم اسم المربي، ثم معرّفه في تيليجرام' : 'كل سطر: اسم الطالب، ثم معرّفه في تيليجرام، ثم اسم مجموعته', [`<textarea class="ta lg" id="imp" dir="auto" placeholder="${esc(ex)}" aria-label="القائمة"></textarea>`], { f: 'انسخ الأعمدة الثلاثة من جدول جوجل أو إكسل والصقها هنا مباشرة. ويصلح الفصل بين الأعمدة أيضًا بالفاصلة أو بالخط العمودي. ومن يتكرر اسمه أو معرّفه تُحدَّث بياناته ولا يُضاف مرة ثانية. ارفع المجموعات والمربين أولًا، ثم الطلاب.' }),
-    { doneT: 'رفع', done: () => { const rows = $('#imp').value.split(/\r?\n/).map(l => l.split(/\t|\||,|،/).map(x => x.trim())).filter(r => r.join('')); if (!rows.length) { toast('الصق القائمة أولًا'); return false; } (async () => { try { const r = await save('importRows', kind, rows); await reload(); toast(`أُضيف ${r.added}، وحُدِّث ${r.updated}${r.skipped.length ? `، وتُركت أسطر ناقصة: ${r.skipped.join('، ')}` : ''}`); } catch (_) {} })(); } });
+  resheet('استيراد جماعي', impSeg(kind) +
+    sec('كل سطر: اسم المجموعة، ثم اسم المربي، ثم معرّفه في تيليجرام', [`<textarea class="ta lg" id="imp" dir="auto" placeholder="${esc('المجموعة 1  محمد أحمد  @mohammad')}" aria-label="القائمة"></textarea>`], { f: 'انسخ الأعمدة الثلاثة من جدول جوجل أو إكسل والصقها هنا مباشرة. ومن يتكرر اسمه أو معرّفه تُحدَّث بياناته ولا يُضاف مرة ثانية.' }),
+    { doneT: 'رفع', done: () => { const rows = $('#imp').value.split(/\r?\n/).map(l => l.split(/\t|\||,|،/).map(x => x.trim())).filter(r => r.join('')); if (!rows.length) { toast('الصق القائمة أولًا'); return false; } (async () => { try { const r = await save('importRows', 'mentors', rows); await reload(); toast(`أُضيف ${r.added}، وحُدِّث ${r.updated}${r.skipped.length ? `، وتُركت أسطر ناقصة: ${r.skipped.join('، ')}` : ''}`); } catch (_) {} })(); } });
+}
+/* ---------- إدارة: الطلاب ---------- */
+let SM = { g: null, sel: false, picked: new Set() };
+function stmgrSheet() {
+  SMback = false;
+  const none = DB.students.filter(s => !G(s.group));
+  if (SM.g !== '__none' && !G(SM.g)) SM.g = (DB.groups[0] || {}).id || '__none';
+  const L = (SM.g === '__none' ? none : DB.students.filter(s => s.group === SM.g)).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  SM.picked = new Set([...SM.picked].filter(id => L.some(s => s.id === id)));
+  const tabs = DB.groups.map(g => [g.id, g.name]).concat(none.length || SM.g === '__none' ? [['__none', 'بلا مجموعة']] : []);
+  const g = G(SM.g), n = SM.picked.size;
+  const items = L.map(s => { const reg = !!(s.tgId || s.tg), chp = `<span class="chip ${reg ? 'c1' : ''}">${reg ? 'مسجّل' : 'لم يسجّل'}</span>`;
+    return SM.sel ? `<label class="row opt"><span class="tx"><b>${esc(s.name)}</b></span>${chp}<input type="checkbox" data-sm="${s.id}" ${SM.picked.has(s.id) ? 'checked' : ''}></label>` : row({ av: avatar(s), t: esc(s.name), s: s.tg ? `<span class="tgu">@${esc(s.tg)}</span>` : '', v: chp, act: 'smopen', data: `data-s="${s.id}"` }); });
+  resheet('الطلاب', `<div class="seg scroll">${tabs.map(t => `<button class="${SM.g === t[0] ? 'on' : ''}" data-a="smg" data-g="${t[0]}">${esc(t[1])} <span class="mut">${t[0] === '__none' ? none.length : DB.students.filter(s => s.group === t[0]).length}</span></button>`).join('')}</div>` +
+    sec('', [row({ icon: 'plus', t: 'إضافة طالب', cls: 'act', act: 'smadd', nochev: 1 })].concat(L.length ? [row({ icon: 'list', ic: 'g', t: SM.sel ? 'إنهاء التحديد' : 'تحديد عدة طلاب', act: 'smsel', nochev: 1 })] : [])) +
+    (SM.sel ? sec('', [row({ t: n === L.length ? 'إلغاء تحديد الكل' : 'تحديد الكل', act: 'small', nochev: 1 }), row({ t: n ? `نقل ${n} إلى مجموعة…` : 'نقل إلى مجموعة…', cls: 'act', act: 'smmove', nochev: 1 }), row({ t: n ? `حذف ${n} من الطلاب` : 'حذف الطلاب المحددين', cls: 'dng', act: 'smdel', nochev: 1 })]) : '') +
+    sec(g ? `${esc(g.name)}: سجّل ${regCount(L)} من ${L.length}` : `بلا مجموعة: ${L.length}`, items.length ? items : [], { f: '' }) + (L.length ? '' : '<div class="empty">لا يوجد طلاب في هذه المجموعة بعد.</div>'), { cancel: 'إغلاق' });
+}
+/* ---------- إدارة: نصوص البوت وإعداداته ---------- */
+function botSheet() {
+  const B = DB.bot; if (!B) return; const c = B.cfg;
+  const num = (k, label, lo, hi) => `<label class="row ni fld"><span class="tx"><b>${label}</b></span><input class="fi num" id="bc-${k}" type="number" min="${lo}" max="${hi}" inputmode="numeric" value="${esc(c[k])}"></label>`;
+  const chk = (k, label) => `<label class="row ni"><span class="tx"><b>${label}</b></span><input type="checkbox" class="msw" id="bc-${k}" ${c[k] ? 'checked' : ''}></label>`;
+  resheet('البوت: النصوص والإعدادات', `<p class="hint">الكلمات التي بين قوسين مثل {الطالب} و{الموعد} و{الأيام} و{المجموعة} و{الاسم} و{الهدف} يستبدلها البوت تلقائيًا بالقيمة المناسبة، والنص الذي بين نجمتين مثل *نص* يظهر غامقًا.</p>` +
+    B.texts.map(t => `<section class="sec"><div class="hd">${esc(t.t)}</div><div class="grp"><textarea class="ta" data-bt="${t.k}" style="min-height:${Math.min(300, 64 + 26 * String(t.v).split('\n').length + 8 * Math.floor(String(t.v).length / 38))}px" aria-label="${esc(t.t)}">${esc(t.v)}</textarea><div class="bt"><button class="lk" data-a="btreset" data-k="${t.k}">استرجاع الأصل</button><button class="pillb" data-a="bttest" data-k="${t.k}">جرّب</button></div></div></section>`).join('') +
+    sec('الإعدادات', [num('lateDays', 'عدد أيام الانقطاع قبل التنبيه الشديد', 1, 60), num('weekGoal', 'هدف المربي من الطلاب كل أسبوع', 1, 30),
+      `<label class="row ni fld"><span class="tx"><b>يوم رسالة بداية الأسبوع</b></span><select class="fi num w" id="bc-weeklyDow">${DN.map((d, i) => `<option value="${i}" ${+c.weeklyDow === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>`,
+      num('weeklyHour', 'ساعة رسالة بداية الأسبوع بتوقيت مكة', 0, 23), num('morningHour', 'ساعة تذكير صباح يوم اللقاء', 0, 23), chk('adminReport', 'تقرير المجموعات الأسبوعي لك'), chk('meetUpdates', 'إشعار لك عن كل لقاء يُسجَّل')]),
+    { done: () => { const r = botCollect(); if (!r) return false; save('saveBot', r.texts, r.cfg).then(reload).then(() => toast('حُفظت نصوص البوت وإعداداته')).catch(() => {}); } });
+}
+function botCollect() {
+  const texts = {}, cfg = {};
+  document.querySelectorAll('[data-bt]').forEach(x => texts[x.dataset.bt] = x.value);
+  const lim = { lateDays: [1, 60], weekGoal: [1, 30], weeklyHour: [0, 23], morningHour: [0, 23] };
+  for (const k of Object.keys(lim)) { const v = Number($('#bc-' + k).value); if (!Number.isFinite(v) || v < lim[k][0] || v > lim[k][1]) { toast(`القيمة المسموحة بين ${lim[k][0]} و${lim[k][1]}`); return null; } cfg[k] = Math.round(v); }
+  cfg.weeklyDow = Number($('#bc-weeklyDow').value); cfg.adminReport = $('#bc-adminReport').checked; cfg.meetUpdates = $('#bc-meetUpdates').checked;
+  return { texts, cfg };
 }
 /* ---------- إدارة: الخانات ---------- */
 let FD = null;
@@ -633,10 +746,10 @@ document.addEventListener('click', e => {
     case 'stu': if (!s) break; from = tab; stu = s.id; seg = 'fields'; closeSheet(); render(); scrollTo(0, 0); break;
     case 'back': stu = null; render(); break;
     case 'seg': seg = b.dataset.g; render(); break;
-    case 'stv': stView = b.dataset.v; render(); break;
+    case 'stv': stView = b.dataset.v; stViewSet = true; render(); break;
     case 'theme': { const m = isDark() ? 'light' : 'dark'; document.documentElement.dataset.mode = m; try { localStorage.setItem('mode', m); } catch (_) {} render(); break; }
     case 'mode': { const m = b.dataset.m; if (m === 'auto') delete document.documentElement.dataset.mode; else document.documentElement.dataset.mode = m; try { localStorage.setItem('mode', m); } catch (_) {} render(); break; }
-    case 'sx': closeSheet(); break;
+    case 'sx': closeSheet(); if (SMback) { SMback = false; setTimeout(stmgrSheet, 380); } break;
     case 'sok': { const r = onDone && onDone(); if (r !== false) closeSheet(); break; }
     case 'actx': $('#acts').classList.remove('on'); break;
     case 'actp': { $('#acts').classList.remove('on'); const cb = actCb; actCb = null; cb && cb(+b.dataset.i); break; }
@@ -662,7 +775,7 @@ document.addEventListener('click', e => {
     case 'mdel': { const m = s.meets.find(x => x.id === b.dataset.m); const cnt = s.notes.filter(n => n.mid === m.id).length; actions(`حذف لقاء ${fdy(m.at)} مع ${s.name}؟ لا يمكن التراجع عن الحذف.`, cnt ? [{ t: `حذف اللقاء وما سُجِّل فيه (${cnt})`, d: 1 }, { t: 'حذف اللقاء وإبقاء ما سُجِّل فيه', d: 1 }] : [{ t: 'حذف اللقاء', d: 1 }], k => { if (cnt && k === 0) s.notes = s.notes.filter(n => n.mid !== m.id); else s.notes.forEach(n => { if (n.mid === m.id) n.mid = null; }); s.meets = s.meets.filter(x => x !== m); saveStudent(s); closeSheet(); render(); toast('حُذف اللقاء'); }); break; }
     case 'stnew': studentSheet(null); break;
     case 'stedit': studentSheet(s); break;
-    case 'sdel': confirmDel(`حذف ${s.name} وكل ما سُجِّل عنه؟ لا يمكن التراجع عن الحذف.`, 'حذف الطالب', () => { DB.students = DB.students.filter(x => x !== s); save('delStudent', s.id).catch(() => {}); stu = null; closeSheet(); render(); toast('حُذف الطالب'); }); break;
+    case 'sdel': confirmDel(`حذف ${s.name} وكل ما سُجِّل عنه؟ لا يمكن التراجع عن الحذف.`, 'حذف الطالب', () => { DB.students = DB.students.filter(x => x !== s); save('delStudent', s.id).catch(() => {}); stu = null; closeSheet(); render(); toast('حُذف الطالب'); if (SMback) setTimeout(stmgrSheet, 380); }); break;
     case 'meedit': sheet('اسمك', sec('', [`<input class="in1" id="nm" value="${esc(DB.me.name)}" aria-label="الاسم">`]), { done: () => { const v = $('#nm').value.trim(); if (!v) return false; DB.me.name = v; save('saveMe', { name: v }).catch(() => {}); render(); } }); break;
     case 'semedit': sheet('الفصل الحالي', sec('', [`<input class="in1" id="nm" value="${esc(DB.sem || '')}" placeholder="مثلًا: الفصل السابع" aria-label="الفصل">`]), { done: () => { DB.sem = $('#nm').value.trim(); save('saveSem', DB.sem).catch(() => {}); render(); } }); break;
     case 'groups': groupsSheet(); break;
@@ -672,7 +785,19 @@ document.addEventListener('click', e => {
     case 'uadm': confirmDel('جعله مسؤولًا يرى كل المجموعات ويعدّل كل شيء؟', 'اجعله مسؤولًا', () => { save('saveUser', { id: b.dataset.u, role: 'admin' }).then(reload).then(() => toast('أصبح مسؤولًا')).catch(() => {}); closeSheet(); }); break;
     case 'udel': confirmDel('إيقاف هذا الحساب؟ يبقى الطلاب في مجموعتهم.', 'إيقاف الحساب', () => { save('delUser', b.dataset.u).then(reload).then(() => toast('أُوقف الحساب')).catch(() => {}); closeSheet(); }); break;
     case 'approve': approveSheet(U(b.dataset.u)); break;
-    case 'import': importSheet('students'); break;
+    case 'import': importSheet('roster'); break;
+    case 'bot': botSheet(); break;
+    case 'stmgr': stmgrSheet(); break;
+    case 'smg': SM.g = b.dataset.g; SM.picked = new Set(); stmgrSheet(); break;
+    case 'smsel': SM.sel = !SM.sel; SM.picked = new Set(); stmgrSheet(); break;
+    case 'small': { const L = DB.students.filter(x => SM.g === '__none' ? !G(x.group) : x.group === SM.g); SM.picked = SM.picked.size === L.length ? new Set() : new Set(L.map(x => x.id)); stmgrSheet(); break; }
+    case 'smadd': studentSheet(null, { gid: SM.g === '__none' ? null : SM.g, back: 1 }); break;
+    case 'smopen': if (s) studentSheet(s, { back: 1 }); break;
+    case 'smmove': { if (!SM.picked.size) { toast('حدّد طالبًا واحدًا على الأقل'); break; } const ids = [...SM.picked]; actions(`نقل ${ids.length} من الطلاب إلى`, DB.groups.map(g => g.name), i => { const g = DB.groups[i]; (async () => { try { await Promise.all(ids.map(id => { const x = S(id); x.group = g.id; return save('saveStudent', x); })); await reload(); SM.picked = new Set(); SM.sel = false; SM.g = g.id; toast(`نُقل ${ids.length} إلى ${g.name}`); stmgrSheet(); } catch (_) { await reload(); stmgrSheet(); } })(); }); break; }
+    case 'smdel': { if (!SM.picked.size) { toast('حدّد طالبًا واحدًا على الأقل'); break; } const ids = [...SM.picked]; confirmDel(`حذف ${ids.length} من الطلاب وكل ما سُجِّل عنهم؟ لا يمكن التراجع عن الحذف.`, 'حذف', () => { (async () => { try { await Promise.all(ids.map(id => save('delStudent', id))); } catch (_) {} await reload(); SM.picked = new Set(); SM.sel = false; toast('حُذف الطلاب المحددون'); stmgrSheet(); })(); }); break; }
+    case 'copyjoin': { e.stopPropagation(); const g = G(b.dataset.g); if (g && g.join) copyText(g.join, 'نُسخ رابط تسجيل الطلاب'); break; }
+    case 'btreset': { const t = DB.bot.texts.find(x => x.k === b.dataset.k), ta = document.querySelector(`[data-bt="${b.dataset.k}"]`); if (t && ta) { ta.value = t.d; toast('استُرجع النص الأصلي، واضغط حفظ ليُعتمد'); } break; }
+    case 'bttest': { const r = botCollect(); if (!r) break; (async () => { try { await save('saveBot', r.texts, r.cfg); DB.bot.texts.forEach(t => t.v = r.texts[t.k]); DB.bot.cfg = r.cfg; DB.cfg = r.cfg; await save('testBot', b.dataset.k); toast('أُرسلت التجربة إليك في تيليجرام'); } catch (_) {} })(); break; }
     case 'impk': importSheet(b.dataset.k); break;
     case 'fieldsadm': fieldsAdm(); break;
     case 'cedit': { const c = b.dataset.c ? DB.cats.find(x => x.id === b.dataset.c) : null; sheet(c ? 'اسم المجموعة' : 'مجموعة خانات جديدة', sec('', [`<input class="in1" id="nm" value="${esc(c ? c.name : '')}" aria-label="الاسم">`]) + (c && !DB.fields.some(f => f.c === c.id) ? sec('', [row({ t: 'حذف المجموعة', cls: 'dng', act: 'cdel', nochev: 1, data: `data-c="${c.id}"` })]) : ''), { done: () => { const v = $('#nm').value.trim(); if (!v) return false; if (c) c.name = v; else DB.cats.push({ id: uid('c'), name: v }); save('saveFields', DB.cats, DB.fields).catch(() => {}); setTimeout(fieldsAdm, 380); } }); break; }
@@ -696,11 +821,12 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.sp && FD) { const L = t.dataset.sp === 'm' ? FD.scope.ml : FD.scope.sl; const v = t.value; if (t.checked) { if (!L.includes(v)) L.push(v); } else L.splice(L.indexOf(v), 1); return; }
+  if (t.dataset.sm) { if (t.checked) SM.picked.add(t.dataset.sm); else SM.picked.delete(t.dataset.sm); stmgrSheet(); return; }
   if (t.dataset.r) { DB.me.remind = DB.me.remind || {}; DB.me.remind[t.dataset.r] = t.checked; save('saveMe', { remind: DB.me.remind }).catch(() => {}); toast(t.checked ? 'فُعّل التذكير' : 'أُوقف التذكير'); }
 });
-$('#sw').addEventListener('click', e => { if (e.target.id === 'sw') closeSheet(); });
+$('#sw').addEventListener('click', e => { if (e.target.id === 'sw') { closeSheet(); SMback = false; } });
 $('#acts').addEventListener('click', e => { if (e.target.id === 'acts') $('#acts').classList.remove('on'); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#acts').classList.contains('on')) $('#acts').classList.remove('on'); else closeSheet(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#acts').classList.contains('on')) $('#acts').classList.remove('on'); else { closeSheet(); SMback = false; } } });
 
 /* ---------- التشغيل ---------- */
 try { const m = localStorage.getItem('mode'); if (m && m !== 'auto') document.documentElement.dataset.mode = m; } catch (_) {}
