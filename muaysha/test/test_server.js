@@ -12,7 +12,7 @@ const ctx = {
   LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
   ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }), getService: () => ({ getUrl: () => 'https://script/exec' }) },
   UrlFetchApp: { fetch: (url, o) => { const m = url.split('/').pop(); const p = JSON.parse(o.payload); sent.push([m, p]); return { getContentText: () => JSON.stringify({ ok: true, result: m === 'getUpdates' ? UPD.splice(0) : {} }) }; } },
-  Logger: { log() {} }, console
+  Logger: { log() {} }, HtmlService: { createHtmlOutput: t => t }, console
 };
 let UPD = [];
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '../server/Code.gs'), 'utf8'), ctx);
@@ -91,4 +91,9 @@ const mkInit = (uid, token = '123:TEST') => { const P = { auth_date: String(Math
 t('initData login', JSON.parse(ctx.api('tg:' + mkInit(9), 'boot', '[]')).result.me.role === 'admin');
 t('forged initData rejected', !!JSON.parse(ctx.api('tg:' + mkInit(9, '999:X'), 'boot', '[]')).error);
 t('browser button', (() => { sent.length = 0; msg(5, '💻 فتح في المتصفح'); ctx.tick(); return sent.some(s => s[1].chat_id === 5 && JSON.stringify(s[1].reply_markup).includes('"url"')); })());
+props.WEBHOOK = '1';
+sent.length = 0; const hu = { update_id: 9e6, message: { chat: { id: 5, type: 'private' }, from: { id: 5, first_name: 'x' }, text: '/week' } };
+ctx.doPost({ postData: { contents: JSON.stringify(hu) } }); ctx.doPost({ postData: { contents: JSON.stringify(hu) } });
+t('webhook handles once', sent.filter(s => s[1].chat_id === 5 && /حصيلة/.test(s[1].text || '')).length === 1);
+sent.length = 0; ctx.tick(); t('tick skips getUpdates in webhook mode', !sent.some(s => s[0] === 'getUpdates'));
 console.log(`${ok} نجح، ${bad} فشل`); process.exit(bad ? 1 : 0);

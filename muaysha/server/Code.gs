@@ -370,14 +370,8 @@ function notifyJoin_(db, u, listed) {
   adminTgIds_(db).forEach(function (a) { tgSend_(a, t, { inline_keyboard: [[{ text: '✅ وافق', callback_data: 'ok:' + u.id }, { text: '✖️ ارفض', callback_data: 'no:' + u.id }]] }); });
 }
 
-function tick() {
-  var l = LockService.getScriptLock(); if (!l.tryLock(5000)) return;
-  try {
-    DBC = null; var db = load_(), dirty = false, now = Date.now();
-    var last = Number(props_().getProperty('LAST_UPDATE') || 0);
-    var ups = tg_('getUpdates', { offset: last + 1, timeout: 0, allowed_updates: ['message', 'callback_query'] }) || [];
-    ups.forEach(function (up) {
-      last = Math.max(last, up.update_id);
+function handleUpdate_(db, up) {
+  var dirty = false;
       if (up.message && up.message.from && !up.message.from.is_bot && up.message.chat && up.message.chat.type === 'private') { onMessage_(db, up.message); dirty = true; }
       if (up.callback_query) {
         var cq = up.callback_query, data = String(cq.data || '');
@@ -388,7 +382,7 @@ function tick() {
           else { var gg = db.groups.filter(function (x) { return x.id === sm[2]; })[0], mm = gg && db.users.filter(function (x) { return x.id === gg.mentor; })[0]; tgSend_(cq.from.id, 'وصل خبرك إلى مربّيك، وسيضيفك قريبًا إن شاء الله.'); if (mm && mm.tgId) tgSend_(mm.tgId, 'طالب فتح رابط تسجيل مجموعة <b>' + h_(gg.name) + '</b> ولم يجد اسمه في القائمة: ' + h_(tgName_(cq.from)) + (cq.from.username ? ' (@' + h_(cq.from.username) + ')' : '') + '.\nأضفه من التطبيق إن كان من طلابك.'); }
           tg_('answerCallbackQuery', { callback_query_id: cq.id, text: res });
           if (res === 'تم') tg_('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
-          dirty = true; return;
+          dirty = true; return dirty;
         }
         var m = data.match(/^(ok|no):(.+)$/), done = false;
         if (m && adminTgIds_(db).indexOf(cq.from.id) >= 0) {
@@ -402,8 +396,32 @@ function tick() {
           tg_('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
         }
       }
-    });
-    props_().setProperty('LAST_UPDATE', String(last));
+  return dirty;
+}
+
+/* استقبال فوري من تيليجرام (webhook) */
+function doPost(e) {
+  try {
+    var up = JSON.parse(e.postData.contents);
+    var l = LockService.getScriptLock(); l.waitLock(20000);
+    try {
+      var last = Number(props_().getProperty('LAST_UPDATE') || 0);
+      if (up.update_id > last) { props_().setProperty('LAST_UPDATE', String(up.update_id)); DBC = null; var db = load_(); if (handleUpdate_(db, up)) store_(); }
+    } finally { l.releaseLock(); }
+  } catch (err) { Logger.log(err); }
+  return HtmlService.createHtmlOutput('ok');
+}
+function useWebhook() { var url = siteUrl_(); var r = tg_('setWebhook', { url: url, allowed_updates: ['message', 'callback_query'], drop_pending_updates: false }); props_().setProperty('WEBHOOK', '1'); Logger.log(JSON.stringify(r)); Logger.log(JSON.stringify(tg_('getWebhookInfo', {}))); }
+function usePolling() { tg_('deleteWebhook', {}); props_().setProperty('WEBHOOK', '0'); Logger.log('polling'); }
+function tick() {
+  var l = LockService.getScriptLock(); if (!l.tryLock(5000)) return;
+  try {
+    DBC = null; var db = load_(), dirty = false, now = Date.now();
+    var last = Number(props_().getProperty('LAST_UPDATE') || 0);
+    var hook = props_().getProperty('WEBHOOK') === '1';
+    var ups = hook ? [] : (tg_('getUpdates', { offset: last + 1, timeout: 0, allowed_updates: ['message', 'callback_query'] }) || []);
+    ups.forEach(function (up) { last = Math.max(last, up.update_id); if (handleUpdate_(db, up)) dirty = true; });
+    if (!hook) props_().setProperty('LAST_UPDATE', String(last));
     if (reminders_(db, now)) dirty = true;
     if (dirty) store_();
     props_().setProperty('LAST_TICK', new Date().toISOString());
@@ -490,7 +508,7 @@ function setup() {
   else { withLock_(function (db) { return db; }); log.push('ملف البيانات موجود، وحُدِّث إلى الإصدار ' + VERSION + ' إن لزم.'); }
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'tick') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(1).create(); log.push('مؤقت كل دقيقة: رسائل البوت والتذكيرات.');
-  tg_('deleteWebhook', {});
+  if (props_().getProperty('WEBHOOK') !== '1') tg_('deleteWebhook', {});
   tg_('setChatMenuButton', { menu_button: { type: 'commands' } });
   tg_('setMyName', { name: 'المعايشة التربوية' });
   tg_('setMyShortDescription', { short_description: 'متابعة طلاب المجموعات التربوية في أكاديمية الجيل الصاعد باللقاءات الفردية.' });
