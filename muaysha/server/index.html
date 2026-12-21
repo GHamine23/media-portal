@@ -309,6 +309,25 @@ a.row{text-decoration:none;color:var(--ac)}
   .toast{left:calc(50% - 115px)}
 }
 .sbody>.seg{flex:none}
+/* دليل المربي */
+.gdb{padding:14px 16px;font-size:17px;line-height:1.9}
+.gdb p{margin:0}
+.gdb ul{margin:0;padding:0 20px 0 0;display:flex;flex-direction:column;gap:8px}
+.gdb li::marker{color:var(--ac)}
+@media(min-width:1000px){.sheet.guide{max-width:820px}.gdb{font-size:18px;padding:16px 22px}}
+/* الجولة التعريفية */
+#tour{position:fixed;inset:0;z-index:150;display:none}
+#tour.on{display:block}
+.tspot{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);outline:2px solid var(--ac);transition:top .35s var(--spring),left .35s var(--spring),width .35s var(--spring),height .35s var(--spring);pointer-events:none}
+.tcard{position:fixed;left:50%;width:min(420px,calc(100vw - 24px));background:var(--card);color:var(--l1);border-radius:18px;padding:18px 18px 12px;box-shadow:0 18px 50px rgba(0,0,0,.4);opacity:0;transform:translate(-50%,10px);transition:opacity .25s,transform .3s var(--spring)}
+.tcard.in{opacity:1;transform:translate(-50%,0)}
+.tcard .tn{font-size:13px;color:var(--l2);font-weight:600}
+.tcard h3{margin:2px 0 6px;font-size:20px;font-weight:800;color:var(--acInk)}
+.tcard p{margin:0 0 14px;font-size:16px;line-height:1.8}
+.tbtn{display:flex;gap:10px}
+.tb{flex:1;min-height:46px;border:0;border-radius:12px;background:var(--acT);color:var(--acInk);font:inherit;font-size:16px;font-weight:700}
+.tb.p{background:var(--ac);color:#fff;flex:1.4}
+.tskip{display:block;margin:6px auto 0;border:0;background:none;color:var(--l2);font:inherit;font-size:14px;min-height:40px;padding:0 12px;text-decoration:underline}
 
 </style>
 </head>
@@ -323,7 +342,7 @@ a.row{text-decoration:none;color:var(--ac)}
 <script>
 /* المعايشة التربوية — الواجهة (تُقدَّم من Google Apps Script) */
 {
-const K = window.MUAYSHA_K || '';
+let K = window.MUAYSHA_K || '';
 const GS = window.google && google.script && google.script.run;
 const DAY = 864e5;
 const MODES = ['مكالمة صوتية', 'مكالمة مرئية', 'رسائل مكتوبة'];
@@ -408,6 +427,7 @@ const I = {
   upload: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/>',
   sheet: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M8 11h8v7h-8z"/><path d="M8 15h8"/><path d="M11 11v7"/>',
   moon: '<path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/>',
+  book: '<path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6l0 13"/><path d="M12 6l0 13"/><path d="M21 6l0 13"/>',
   sun: '<path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/>'
 };
 const ic = (n, c = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${c ? `class="${c}"` : ''} aria-hidden="true">${I[n]}</svg>`;
@@ -432,7 +452,7 @@ const stRow = s => { const w = wstat(s); return row({ av: avatar(s, avCls(w[1]))
 let onDone = null, actCb = null;
 function sheet(title, body, o = {}) { onDone = o.done || null; $('#sheet').innerHTML = `<div class="grab"></div><div class="shd"><button class="nb" data-a="sx">${o.cancel || 'إلغاء'}</button><h3>${esc(title)}</h3>${o.done ? `<button class="nb b" data-a="sok">${o.doneT || 'حفظ'}</button>` : '<span></span>'}</div><div class="sbody">${body}</div>`; $('#sw').classList.add('on'); }
 const resheet = (title, body, o) => { const sb = $('#sheet .sbody'), st = sb ? sb.scrollTop : 0; sheet(title, body, o); const n = $('#sheet .sbody'); if (n) n.scrollTop = st; };
-const closeSheet = () => { $('#sw').classList.remove('on'); onDone = null; };
+const closeSheet = () => { $('#sw').classList.remove('on'); onDone = null; setTimeout(() => { if (!$('#sw').classList.contains('on')) $('#sheet').classList.remove('guide'); }, 350); };
 function actions(title, opts, cb) { actCb = cb; $('#acts').innerHTML = `<div class="g">${title ? `<p>${esc(title)}</p>` : ''}${opts.map((o, i) => `<button data-a="actp" data-i="${i}" class="${o.d ? 'd' : ''}">${esc(o.t || o)}</button>`).join('')}</div><div class="g"><button class="c" data-a="actx">إلغاء</button></div>`; $('#acts').classList.add('on'); }
 const confirmDel = (title, label, cb) => actions(title, [{ t: label, d: 1 }], () => cb());
 
@@ -569,9 +589,11 @@ function vMore() {
     h += sec('البيانات', [row({ icon: 'users', t: 'المجموعات والمربون', s: `${DB.groups.length} مجموعات · ${DB.users.filter(u => u.role === 'mentor').length} مربين مفعّلين`, act: 'groups' }), row({ icon: 'user', ic: 'o', t: 'الطلاب', s: `${DB.students.length} طلاب · ${unreg} لم يسجّلوا حسابهم بعد`, act: 'stmgr' }), row({ icon: 'list', t: 'خانات اللقاء وخياراتها', s: `${DB.fields.length} خانة في ${DB.cats.length} مجموعات`, act: 'fieldsadm' }), row({ icon: 'cal', ic: 'g', t: 'الفصل الحالي', v: esc(DB.sem || 'لم يُحدد'), act: 'semedit' })]);
     h += sec('البوت', [row({ icon: 'send', ic: 'p', t: 'البوت: النصوص والإعدادات', act: 'bot' }), row({ icon: 'bell', ic: 'p', t: 'أرسل تنبيهًا للمربين', act: 'notifnew' })]);
     h += sec('', [row({ icon: 'sheet', ic: 'g', t: 'تصدير كل البيانات إلى جدول جوجل', act: 'export' }), row({ icon: 'upload', ic: 'g', t: 'استيراد جماعي من ملف التسجيل', act: 'import' })]);
+    h += sec('', [row({ icon: 'book', ic: 'g', t: 'دليل المربي', act: 'guide' }), row({ icon: 'play', ic: 'g', t: 'الجولة التعريفية', act: 'tour' })]);
   } else {
     h += sec('تذكيرات تيليجرام', [['day', 'قبل اللقاء بيوم'], ['morning', 'صباح يوم اللقاء'], ['hour', 'قبل اللقاء بساعة']].map(([k, t]) => `<label class="row ni"><span class="tx"><b>${t}</b></span><input type="checkbox" class="msw" data-r="${k}" ${(me.remind || {})[k] !== false ? 'checked' : ''}></label>`), { f: `وتصلك كل أسبوع قائمة بالطلاب الذين يحتاجون تواصلًا هذا الأسبوع، وتنبيه خاص بكل طالب مضى على آخر تواصل معه أكثر من ${LATE()} يومًا.` });
     h += sec('', [row({ icon: 'bell', ic: 'p', t: 'التنبيهات', v: unread() ? `${unread()} جديدة` : '', act: 'notifs' })]);
+    h += sec('', [row({ icon: 'book', ic: 'g', t: 'دليل المربي', act: 'guide' }), row({ icon: 'play', ic: 'g', t: 'الجولة التعريفية', act: 'tour' })]);
   }
   h += `<section class="sec"><div class="hd">المظهر</div><div class="seg"><button class="${mode === 'light' ? 'on' : ''}" data-a="mode" data-m="light">نهاري</button><button class="${mode === 'dark' ? 'on' : ''}" data-a="mode" data-m="dark">ليلي</button><button class="${mode === 'auto' ? 'on' : ''}" data-a="mode" data-m="auto">حسب الجهاز</button></div></section>`;
   return h + foot() + '</div>';
@@ -738,6 +760,69 @@ function fieldEdit() {
 }
 const keepF = () => { if (!FD) return; const n = $('#fn'); if (n) FD.name = n.value.trim(); const c = $('#fc'); if (c) FD.c = c.value; document.querySelectorAll('[data-op]').forEach(x => FD.opts[+x.dataset.op] = x.value); };
 
+/* ---------- دليل المربي ---------- */
+const GUIDE = [
+  ['مقصد المعايشة', 'ليست المعايشة استمارة تُملأ، بل صحبة تربوية منتظمة لكل طالب. والمقصود أن تتكوّن عندك صورة صادقة متراكمة عن كل طالب في جوانبه كلها، تعينك وتعين مسؤول المسار على القرار التربوي المناسب له في وقته.'],
+  ['إيقاع التواصل', ['اجعل لكل طالب لقاءً فرديًا مرة كل أسبوعين على الأقل.', 'وزّع طلابك على الأسابيع، فهدفك الأسبوعي يظهر في صفحة «اليوم».', 'اللقاء القصير المنتظم خير من اللقاء الطويل المنقطع.']],
+  ['قبل اللقاء', ['اقرأ خلاصة آخر لقاء وما سجّلته في الخانات، ليتصل حديثك بما سبق.', 'اختر خانة أو خانتين تقصد فهمهما في هذا اللقاء، ولا تحاول تغطية الخانات كلها.', 'اتفق معه على الموعد، وذكّره به قبله.']],
+  ['أثناء اللقاء', ['ابدأ بالسؤال عن حاله وما يشغله، وأنصت أكثر مما تتكلم.', 'لا تحوّل اللقاء إلى أسئلة متتابعة على الخانات، فالخانات لك أنت لا له.', 'استعمل الأسئلة المفتوحة: كيف وجدت…؟ ما الذي أعانك…؟ ما الذي صعب عليك…؟', 'اختم بأمر عملي واحد يتفقان عليه، وتسأله عنه في اللقاء القادم.']],
+  ['بعد اللقاء مباشرة', ['سجّل الخلاصة وما ظهر لك قبل أن تنساه.', 'اكتب ما رأيت وسمعت، لا الأحكام العامة. فقولك «تأخر عن صلاة الفجر ثلاث مرات هذا الأسبوع بسبب السهر» أنفع من قولك «مقصر في الصلاة».', 'الاختيار في الخانة وصف لحاله الآن، وهو يتغير. فلا تختر إلا عن معرفة، وترك الاختيار خير من التخمين.']],
+  ['الأمانة', ['ما يقوله الطالب أمانة عندك. لا يطّلع على المنصة إلا أنت ومسؤول المسار.', 'لا تكتب ما لا يليق أن يُقرأ، واكتب كل ملاحظة كأن الطالب سيقرؤها يومًا.']],
+  ['متى ترفع الأمر إلى مسؤول المسار', ['إذا انقطع الطالب طويلًا ولم تستطع الوصول إليه.', 'إذا ظهرت مشكلة أسرية أو نفسية تحتاج نظرًا أوسع.', 'إذا رأيت تراجعًا واضحًا في دينه أو في إقباله على البرنامج.', 'إذا احتاج أمره قرارًا لا تملكه وحدك.']],
+  ['أدواتك', ['البوت يذكّرك قبل اللقاء بيوم، وصباح يومه، وقبله بساعة، وتضبط ذلك من «المزيد».', 'وينبهك إذا طال انقطاع طالب، ويرسل لك في بداية كل أسبوع قائمة بأحق طلابك بالتواصل.', 'وفي البوت أزرار سريعة: مواعيد اليوم، وحصيلة الأسبوع، ورابط تسجيل طلابك، وفتح المنصة في المتصفح.']]
+];
+function guideSheet() {
+  sheet('دليل المربي', GUIDE.map(([h, b]) => `<section class="sec gd"><div class="hd">${esc(h)}</div><div class="grp"><div class="gdb">${Array.isArray(b) ? `<ul>${b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(b)}</p>`}</div></div></section>`).join(''), { cancel: 'إغلاق' });
+  $('#sheet').classList.add('guide');
+}
+
+/* ---------- الجولة التعريفية ---------- */
+const firstOf = (...q) => { for (const x of q) { const e = $(x); if (e) return e; } return null; };
+const TOUR = [
+  { tab: 'home', t: 'أهلًا بك في المعايشة التربوية', x: 'هذه الأداة تعينك على متابعة كل طالب في مجموعتك عبر لقاءات فردية متكررة، حتى تتكوّن لديك صورة تربوية متراكمة عن كل طالب لقاءً بعد لقاء.' },
+  { tab: 'home', m: 1, t: 'اليوم', x: 'هنا ترى هدف الأسبوع: عدد من تواصلت معهم من هدفك، ومن تأخر عنهم التواصل، ومواعيد اليوم وغدًا.', el: () => { const g = $('#app .goal'); return (g && g.closest('.sec')) || firstOf('#app .body .sec'); } },
+  { tab: 'st', t: 'الطلاب', x: 'قائمة طلاب مجموعتك، وتستطيع عرضهم في جدول شامل يجمع كل ما سُجّل عنهم.', el: () => firstOf('#app .body .seg') },
+  { tab: 'st', stu: 1, t: 'صفحة الطالب', x: 'من صفحة الطالب تبدأ لقاءً، أو تحدد موعدًا (اختياري)، أو تراسله في تيليجرام.', el: () => firstOf('#app .quick') },
+  { tab: 'st', stu: 1, t: 'الخانات', x: 'في كل خانة تختار وصف حاله الآن وتكتب ملاحظتك، وتتراكم الملاحظات بتاريخها، فترى تطوّره عبر الزمن.', el: () => firstOf('#app .quick + .seg', '#app .body .sec') },
+  { tab: 'st', stu: 1, t: 'ابدأ لقاءً', x: 'عند «ابدأ لقاءً» يبدأ عدّاد الوقت، وتسجّل ما يظهر لك في الخانات أثناء اللقاء، ثم تكتب الخلاصة وتحدد الموعد القادم إن شئت.', el: () => firstOf('#app .quick button') },
+  { tab: 'cal', t: 'التقويم', x: 'التقويم يجمع مواعيدك ولقاءاتك يومًا وأسبوعًا وشهرًا.', el: () => firstOf('#app .body .seg') },
+  { tab: 'more', t: 'المزيد', x: 'هنا تضبط تذكيرات البوت، وتجد «دليل المربي». والبوت يذكّرك بمواعيدك، وينبهك إلى من طال انقطاعه، وفيه أزرار سريعة لمواعيد اليوم وحصيلة الأسبوع ورابط تسجيل طلابك.', el: () => { const m = $('#app .msw'); return (m && m.closest('.sec')) || firstOf('#app .body .sec:nth-of-type(2)'); } }
+];
+let TR = null;
+function tourStart() {
+  closeSheet(); $('#acts').classList.remove('on');
+  TR = { i: 0, steps: TOUR.filter(s => !(isAdmin() && s.m)) };
+  let o = $('#tour'); if (!o) { o = document.createElement('div'); o.id = 'tour'; o.innerHTML = '<div class="tspot" id="tspot"></div><div class="tcard" id="tcard" role="dialog" aria-live="polite"></div>'; document.body.appendChild(o); }
+  document.body.style.overflow = 'hidden'; o.classList.add('on');
+  tourGo(0);
+}
+function tourGo(i) {
+  TR.i = i; const s = TR.steps[i], f = mine()[0];
+  tab = s.tab === 'home' && isAdmin() ? 'board' : s.tab; stu = s.stu && f ? f.id : null; if (stu) { from = 'st'; seg = 'fields'; }
+  render(); scrollTo(0, 0); $('#tcard').classList.remove('in'); setTimeout(tourPlace, 90);
+}
+function tourPlace() {
+  if (!TR) return; const s = TR.steps[TR.i], n = TR.steps.length, last = TR.i === n - 1;
+  let el = s.el ? s.el() : null; if (el && !el.getClientRects().length) el = null;
+  if (el) { const r0 = el.getBoundingClientRect(); if (r0.top < 70 || r0.bottom > innerHeight - 20) { el.scrollIntoView({ block: 'center' }); } }
+  const sp = $('#tspot'), card = $('#tcard'), vw = innerWidth, vh = innerHeight;
+  card.innerHTML = `<div class="tn">${TR.i + 1} من ${n}</div><h3>${esc(s.t === 'المزيد' && isAdmin() ? 'الإدارة' : s.t)}</h3><p>${esc(s.x)}</p><div class="tbtn">${TR.i > 0 ? '<button class="tb" data-a="tprev">السابق</button>' : ''}<button class="tb p" data-a="tnext">${last ? 'إنهاء الجولة' : 'التالي'}</button></div>${last ? '' : '<button class="tskip" data-a="tend">إنهاء الجولة</button>'}`;
+  card.style.cssText = '';
+  if (el) {
+    const r = el.getBoundingClientRect(), pad = 6;
+    sp.style.cssText = `top:${r.top - pad}px;left:${r.left - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px`;
+    const ch = card.offsetHeight || 230, below = vh - r.bottom, above = r.top;
+    if (below >= ch + 24 || below >= above) card.style.top = Math.min(r.bottom + 16, vh - ch - 12) + 'px'; else card.style.top = Math.max(12, r.top - ch - 16) + 'px';
+  } else { sp.style.cssText = `top:${vh / 2}px;left:${vw / 2}px;width:0;height:0`; card.style.top = Math.max(12, (vh - (card.offsetHeight || 230)) / 2) + 'px'; }
+  requestAnimationFrame(() => card.classList.add('in'));
+}
+function tourEnd() {
+  const o = $('#tour'); if (o) o.classList.remove('on'); document.body.style.overflow = ''; TR = null;
+  if (!DB.me.tour) { DB.me.tour = true; } save('saveMe', { tour: true }).catch(() => {});
+  tab = isAdmin() ? 'board' : 'home'; stu = null; render(); scrollTo(0, 0);
+}
+addEventListener('resize', () => { if (TR) tourPlace(); });
+
 /* ---------- الأحداث ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; const s = b.dataset.s ? S(b.dataset.s) : null;
@@ -808,6 +893,11 @@ document.addEventListener('click', e => {
     case 'scm': keepF(); FD.scope.m = b.dataset.v; fieldEdit(); break;
     case 'scs': keepF(); FD.scope.s = b.dataset.v; fieldEdit(); break;
     case 'fdel': confirmDel('حذف الخانة؟ يبقى ما كُتب فيها محفوظًا في سجل الطلاب، لكنه لا يظهر.', 'حذف الخانة', () => { DB.fields = DB.fields.filter(x => x.id !== FD.id); save('saveFields', DB.cats, DB.fields).catch(() => {}); closeSheet(); setTimeout(fieldsAdm, 380); }); break;
+    case 'guide': guideSheet(); break;
+    case 'tour': tourStart(); break;
+    case 'tnext': TR && (TR.i >= TR.steps.length - 1 ? tourEnd() : tourGo(TR.i + 1)); break;
+    case 'tprev': TR && TR.i > 0 && tourGo(TR.i - 1); break;
+    case 'tend': tourEnd(); break;
     case 'export': sheet('تصدير إلى جدول جوجل', '<div class="empty">جارٍ إنشاء الجدول في درايف…</div>', { cancel: 'إغلاق' }); call('exportSheet').then(url => resheet('تصدير إلى جدول جوجل', sec('', [`<a class="row ni act" href="${esc(url)}" target="_blank" rel="noopener"><span class="tx"><b>افتح الجدول</b><small>حُفظ في مجلد بيانات المعايشة على درايف</small></span></a>`]), { cancel: 'إغلاق' })).catch(er => resheet('تصدير إلى جدول جوجل', `<div class="empty">${esc(er.message)}</div>`, { cancel: 'إغلاق' })); break;
     /* اللقاء */
     case 'mcancel': keep(); sheet('لم يتم اللقاء', sec('السبب', [`<textarea class="ta" id="mr" aria-label="السبب"></textarea>`]), { cancel: 'رجوع', done: () => { const s2 = M.s; s2.meets.push({ id: uid('m'), at: iso(new Date(M.t0)), mode: M.mode, dur: 0, cancel: true, sum: $('#mr').value.trim() }); saveStudent(s2); closeMeet(); render(); setTimeout(() => schedSheet(s2), 380); } }); break;
@@ -831,12 +921,20 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#ac
 /* ---------- التشغيل ---------- */
 try { const m = localStorage.getItem('mode'); if (m && m !== 'auto') document.documentElement.dataset.mode = m; } catch (_) {}
 async function reload() { DB = await call('boot'); render(); }
+const tgFromHash = () => new Promise(res => {
+  const u = window.google && google.script && google.script.url;
+  if (!u || !u.getLocation) return res('');
+  const t = setTimeout(() => res(''), 4000);
+  try { u.getLocation(loc => { clearTimeout(t); try { const h = String((loc && loc.hash) || '').replace(/^#/, ''); res(new URLSearchParams(h).get('tgWebAppData') || ''); } catch (_) { res(''); } }); } catch (_) { clearTimeout(t); res(''); }
+});
 async function boot() {
+  if (!K) { const d = await tgFromHash(); if (d) K = 'tg:' + d; }
   if (!K) { $('#tabs').style.display = 'none'; $('#app').innerHTML = `<div class="body" style="padding-top:22vh;text-align:center"><h2>المعايشة التربوية</h2><p class="mut">افتح التطبيق من زر «المعايشة» في البوت. وإن لم يظهر لك الزر فأرسل للبوت الأمر /start.</p></div>`; return; }
   $('#app').innerHTML = '<div class="empty" style="margin:40vh 16px 0">جارٍ التحميل…</div>';
   try { DB = await call('boot'); }
   catch (e) { $('#tabs').style.display = 'none'; $('#app').innerHTML = `<div class="body" style="padding-top:22vh;text-align:center"><h2>تعذّر الدخول</h2><p class="mut">${esc(e.message)}</p></div>`; return; }
   tab = isAdmin() ? 'board' : 'home'; render();
+  if (DB.me.role === 'mentor' && !DB.me.tour) setTimeout(tourStart, 500);
 }
 boot();
 }

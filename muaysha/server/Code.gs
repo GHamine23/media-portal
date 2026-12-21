@@ -61,7 +61,20 @@ function linkFor_(tgId) { return siteUrl_() + '?k=' + keyFor_(tgId); }
 function joinCode_(gid) { return sign_('join:' + gid).slice(0, 10); }
 function botUser_() { var p = props_(), u = p.getProperty('BOT_USER'); if (!u) { var me = tg_('getMe', {}); u = me && me.username || ''; if (u) p.setProperty('BOT_USER', u); } return u; }
 function joinUrl_(gid) { var u = botUser_(); return u ? 'https://t.me/' + u + '?start=j' + gid + '_' + joinCode_(gid) : ''; }
-function tgIdFromKey_(k) { var m = String(k || '').match(/^(\d+)\.([0-9a-f]{32})$/); if (!m || sign_(m[1]) !== m[2]) throw new Error('الرابط غير صالح. افتح التطبيق من زر البوت.'); return Number(m[1]); }
+/* الدخول من التطبيق المصغّر الرئيسي في تيليجرام: نتحقق من initData بتوقيع البوت */
+function tgIdFromInit_(init) {
+  var P = {}, hash = '';
+  String(init || '').split('&').forEach(function (p) { var i = p.indexOf('='); if (i < 0) return; var k = decodeURIComponent(p.slice(0, i)), v = decodeURIComponent(p.slice(i + 1)); if (k === 'hash') hash = v; else P[k] = v; });
+  var dcs = Object.keys(P).sort().map(function (k) { return k + '=' + P[k]; }).join('\n');
+  var secret = Utilities.computeHmacSha256Signature(Utilities.newBlob(prop_('BOT_TOKEN')).getBytes(), Utilities.newBlob('WebAppData').getBytes());
+  var h = hex_(Utilities.computeHmacSha256Signature(Utilities.newBlob(dcs).getBytes(), secret));
+  if (!hash || h !== hash) throw new Error('تعذّر التحقق من حسابك. افتح التطبيق من البوت.');
+  if (Date.now() / 1000 - Number(P.auth_date || 0) > 7 * 86400) throw new Error('انتهت صلاحية الجلسة. أغلق التطبيق وافتحه من جديد.');
+  var u = JSON.parse(P.user || '{}'); if (!u.id) throw new Error('تعذّر التحقق من حسابك.');
+  return Number(u.id);
+}
+function tgIdFromKey_(k) { if (String(k || '').indexOf('tg:') === 0) return tgIdFromInit_(String(k).slice(3)); return tgIdFromKey0_(k); }
+function tgIdFromKey0_(k) { var m = String(k || '').match(/^(\d+)\.([0-9a-f]{32})$/); if (!m || sign_(m[1]) !== m[2]) throw new Error('الرابط غير صالح. افتح التطبيق من زر البوت.'); return Number(m[1]); }
 function userByTg_(db, tgId) { return db.users.filter(function (u) { return u.tgId === tgId; })[0]; }
 function ensureAdmin_(db, tgId, name, tg) {
   var u = userByTg_(db, tgId);
@@ -101,7 +114,7 @@ function mentorOf_(db, s) { var g = db.groups.filter(function (x) { return x.id 
 function lastContact_(s) { var t = 0; (s.meets || []).forEach(function (m) { if (!m.cancel) t = Math.max(t, new Date(m.at).getTime()); }); return t; }
 function sinceDays_(s, now) { var t = lastContact_(s) || new Date(s.created || now).getTime(); return Math.floor((now - t) / DAY); }
 function pub_(s) { var c = JSON.parse(JSON.stringify(s)); Object.keys(c).forEach(function (k) { if (k.charAt(0) === '_') delete c[k]; }); return c; }
-function pubUser_(u, full) { return full ? { id: u.id, tgId: u.tgId || null, tg: u.tg || '', name: u.name, role: u.role, remind: u.remind } : { id: u.id, name: u.name, role: u.role }; }
+function pubUser_(u, full) { return full ? { id: u.id, tgId: u.tgId || null, tg: u.tg || '', name: u.name, role: u.role, remind: u.remind, tour: !!u.tour } : { id: u.id, name: u.name, role: u.role }; }
 function cleanTg_(t) { return String(t || '').trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '').trim(); }
 function mk_(d) { var s = Utilities.formatDate(d, TZ, 'yyyy-MM-dd HH u'); var p = s.split(' '); return { date: p[0], h: Number(p[1]), dow: Number(p[2]) % 7 }; }
 function weekKey_(d) { var m = mk_(d); var x = new Date(m.date + 'T00:00:00Z'); x = new Date(x.getTime() - m.dow * DAY); return x.toISOString().slice(0, 10); }
@@ -131,7 +144,7 @@ var API = {
     return true;
   },
   delStudent: function (db, me, id) { adm_(me); db.students = db.students.filter(function (x) { return x.id !== id; }); return true; },
-  saveMe: function (db, me, o) { ['name', 'remind'].forEach(function (k) { if (o && o[k] != null) me[k] = o[k]; }); return true; },
+  saveMe: function (db, me, o) { ['name', 'remind', 'tour'].forEach(function (k) { if (o && o[k] != null) me[k] = o[k]; }); return true; },
   saveFields: function (db, me, cats, fields) { adm_(me); db.cats = cats; db.fields = fields; return true; },
   saveSem: function (db, me, sem) { adm_(me); db.sem = String(sem || ''); return true; },
   saveGroup: function (db, me, g) { adm_(me); var o = db.groups.filter(function (x) { return x.id === g.id; })[0]; if (o) { o.name = g.name; o.mentor = g.mentor || null; delete o.join; } else db.groups.push({ id: g.id || uid_('g'), name: g.name, mentor: g.mentor || null }); return true; },
@@ -221,10 +234,10 @@ function T_(db, key, vars) {
   Object.keys(vars || {}).forEach(function (k) { t = t.split('{' + k + '}').join(vars[k]); });
   return t;
 }
-var BTN = { open: '📱 فتح المعايشة', today: '📅 مواعيد اليوم', week: '📊 حصيلة الأسبوع', link: '🔗 رابط تسجيل طلابي', report: '📊 تقرير المجموعات', links: '🔗 روابط تسجيل الطلاب', help: '❓ المساعدة' };
+var BTN = { browser: '💻 فتح في المتصفح', open: '📱 فتح المعايشة', today: '📅 مواعيد اليوم', week: '📊 حصيلة الأسبوع', link: '🔗 رابط تسجيل طلابي', report: '📊 تقرير المجموعات', links: '🔗 روابط تسجيل الطلاب', help: '❓ المساعدة' };
 function mainKb_(u) {
   var open = [{ text: BTN.open, web_app: { url: linkFor_(u.tgId) } }];
-  var rows = u.role === 'admin' ? [open, [{ text: BTN.report }, { text: BTN.links }], [{ text: BTN.help }]] : [open, [{ text: BTN.today }, { text: BTN.week }], [{ text: BTN.link }, { text: BTN.help }]];
+  var rows = u.role === 'admin' ? [open, [{ text: BTN.report }, { text: BTN.links }], [{ text: BTN.browser }, { text: BTN.help }]] : [open, [{ text: BTN.today }, { text: BTN.week }], [{ text: BTN.link }, { text: BTN.browser }], [{ text: BTN.help }]];
   return { keyboard: rows, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'اختر من الأزرار' };
 }
 function tg_(method, payload) {
@@ -272,6 +285,7 @@ function onMessage_(db, msg) {
   if (cmd === '/report' || text === BTN.report || (adm && (cmd === '/today' || cmd === '/week' || text === BTN.today || text === BTN.week))) return tgSend_(from.id, adm ? reportText_(db, now) : 'هذا خاص بمسؤول المسار.', kb);
   if (cmd === '/today' || text === BTN.today) return tgSend_(from.id, todayText_(db, u, now), kb);
   if (cmd === '/week' || text === BTN.week) return tgSend_(from.id, weekText_(db, u, now), kb);
+  if (cmd === '/web' || text === BTN.browser) return tgSend_(from.id, '💻 <b>فتح المعايشة في المتصفح</b>\nهذا رابطك الشخصي، افتحه على الحاسوب لتعمل بالشاشة الكبيرة. لا تشاركه مع أحد، فهو يدخلك باسمك.\n\nإن ظهرت لك صفحة خطأ من جوجل فافتحه في نافذة خاصة، فالسبب أن في متصفحك أكثر من حساب جوجل.', { inline_keyboard: [[{ text: '💻 افتح في المتصفح', url: linkFor_(from.id) }]] });
   if (cmd === '/links' || cmd === '/link' || text === BTN.links || text === BTN.link) return tgSend_(from.id, linksText_(db, u), kb);
   return tgSend_(from.id, helpText_(u), kb);
 }

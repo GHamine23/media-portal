@@ -5,7 +5,7 @@ const signed = b => Array.from(b).map(x => x > 127 ? x - 256 : x), unsigned = a 
 const RealDate = Date; class FakeDate extends RealDate { constructor(...a) { if (!a.length) super(NOW); else super(...a); } static now() { return NOW; } }
 const fmt = (d, tz, f) => { const x = new RealDate(+d + 3 * 3600e3); const p = n => String(n).padStart(2, '0'); const u = x.getUTCDay() || 7; return f.replace('yyyy', x.getUTCFullYear()).replace('MM', p(x.getUTCMonth() + 1)).replace('dd', p(x.getUTCDate())).replace('HH', p(x.getUTCHours())).replace('mm', p(x.getUTCMinutes())).replace(/\bu\b/, u); };
 const ctx = {
-  Date: FakeDate, JSON, Math, String, Number, Object, Error, Array, encodeURIComponent,
+  Date: FakeDate, JSON, Math, decodeURIComponent, String, Number, Object, Error, Array, encodeURIComponent,
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
   Utilities: { newBlob: s => ({ getBytes: () => signed(Buffer.from(s, 'utf8')) }), computeHmacSha256Signature: (v, k) => signed(crypto.createHmac('sha256', unsigned(k)).update(unsigned(v)).digest()), formatDate: fmt, getUuid: () => crypto.randomUUID() },
   DriveApp: { createFile: (n, c) => { content = c; return { getId: () => 'F', getUrl: () => 'u' }; }, getFileById: () => ({ getBlob: () => ({ getDataAsString: () => content }), setContent: c => { content = c; }, getParents: () => ({ next: () => ({}) }), moveTo() {} }) },
@@ -87,4 +87,8 @@ t('bad join code rejected', (() => { sent.length = 0; UPD.push({ update_id: 5002
 t('saveBot admin', call(9, 'saveBot', { late: 'نص *جديد* {الطالب}' }, { lateDays: 10 }).result === true && JSON.parse(content).cfg.lateDays === 10);
 t('mentor cannot saveBot', !!call(5, 'saveBot', {}, {}).error);
 t('button text works', (() => { sent.length = 0; msg(5, '📊 حصيلة الأسبوع'); ctx.tick(); return sent.some(s => s[1].chat_id === 5 && /حصيلة الأسبوع/.test(s[1].text) && s[1].parse_mode === 'HTML'); })());
+const mkInit = (uid, token = '123:TEST') => { const P = { auth_date: String(Math.floor(NOW / 1000)), query_id: 'Q', user: JSON.stringify({ id: uid, first_name: 'x' }) }; const dcs = Object.keys(P).sort().map(k => k + '=' + P[k]).join('\n'); const sec = crypto.createHmac('sha256', 'WebAppData').update(token).digest(); const h = crypto.createHmac('sha256', sec).update(dcs).digest('hex'); return Object.keys(P).map(k => k + '=' + encodeURIComponent(P[k])).join('&') + '&hash=' + h; };
+t('initData login', JSON.parse(ctx.api('tg:' + mkInit(9), 'boot', '[]')).result.me.role === 'admin');
+t('forged initData rejected', !!JSON.parse(ctx.api('tg:' + mkInit(9, '999:X'), 'boot', '[]')).error);
+t('browser button', (() => { sent.length = 0; msg(5, '💻 فتح في المتصفح'); ctx.tick(); return sent.some(s => s[1].chat_id === 5 && JSON.stringify(s[1].reply_markup).includes('"url"')); })());
 console.log(`${ok} نجح، ${bad} فشل`); process.exit(bad ? 1 : 0);
