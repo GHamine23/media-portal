@@ -29,7 +29,7 @@ const is = call(9, 'importRows', 'students', [['يوسف', '@yusuf', 'المجم
 t('import students', is.added === 3);
 t('reimport updates', call(9, 'importRows', 'students', [['يوسف', 'yusuf', 'المجموعة 1']]).result.updated === 1);
 // المربي يسجّل من البوت
-UPD.push({ update_id: 1, message: { from: { id: 5, first_name: 'محمد', username: 'Mohd' }, text: '/start' } });
+UPD.push({ update_id: 1, message: { chat: { id: 5, type: 'private' }, from: { id: 5, first_name: 'محمد', username: 'Mohd' }, text: '/start' } });
 ctx.tick();
 t('join request to admin', sent.some(s => s[0] === 'sendMessage' && s[1].chat_id === 9 && /مسجّل في القائمة/.test(s[1].text)));
 t('pending blocked', !!call(5, 'boot').error);
@@ -59,4 +59,16 @@ NOW += 16 * 86400e3; sent.length = 0; ctx.tick();
 t('strong alert after 14 days', sent.some(s => s[1].chat_id === 5 && /تنبيه مهم/.test(s[1].text)));
 t('notif', call(9, 'sendNotif', { to: 'all', text: 'مرحبا' }).result && sent.some(s => s[1].chat_id === 5 && /مرحبا/.test(s[1].text || '')));
 t('fields save admin only', !!call(5, 'saveFields', [], []).error);
+const msg = (id, text) => UPD.push({ update_id: 900 + Math.floor(Math.random() * 1e6), message: { chat: { id, type: 'private' }, from: { id, first_name: 'x' }, text } });
+sent.length = 0; msg(5, '/today'); ctx.tick();
+t('/today for mentor', sent.some(s => s[1].chat_id === 5 && /أحق طلابك|لقاءاتك اليوم|ليس لك لقاء/.test(s[1].text || '')));
+sent.length = 0; msg(5, '/week'); ctx.tick();
+t('/week for mentor', sent.some(s => s[1].chat_id === 5 && /تواصلت هذا الأسبوع مع/.test(s[1].text || '')));
+sent.length = 0; msg(9, '/report'); ctx.tick();
+t('/report for admin', sent.some(s => s[1].chat_id === 9 && /حال المجموعات/.test(s[1].text || '')));
+sent.length = 0; msg(5, 'مرحبا'); ctx.tick();
+t('help on free text', sent.some(s => s[1].chat_id === 5 && /أوامر البوت/.test(s[1].text || '')));
+const r = call(9, 'importRows', 'roster', [['A@x.com', 'طالب جديد', 'ذكر', 'مصر', '', '01/01/2004', 'طليعة الإحياء'], ['', '', '', '', '', '', '']]).result;
+t('roster import', r.added === 1 && JSON.parse(content).students.find(s => s.name === 'طالب جديد').info.email === 'a@x.com');
+t('roster reimport updates', call(9, 'importRows', 'roster', [['a@x.com', 'طالب جديد', 'ذكر', 'تركيا', '', '', 'طليعة الإحياء']]).result.updated === 1);
 console.log(`${ok} نجح، ${bad} فشل`); process.exit(bad ? 1 : 0);
