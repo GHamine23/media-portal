@@ -109,9 +109,13 @@ function api(k, fn, argsJson) {
 /* ================= أدوات ================= */
 function isAdmin_(me) { return me.role === 'admin'; }
 function adm_(me) { if (!isAdmin_(me)) throw new Error('هذا خاص بمسؤول المسار'); }
-function myGroups_(db, me) { return db.groups.filter(function (g) { return isAdmin_(me) || g.mentor === me.id; }).map(function (g) { return g.id; }); }
+function gm_(g) { return g ? (g.mentors || (g.mentor ? [g.mentor] : [])) : []; }
+function setGm_(g, L) { g.mentors = L.filter(function (x, i) { return x && L.indexOf(x) === i; }); g.mentor = g.mentors[0] || null; }
+function myGroups_(db, me) { return db.groups.filter(function (g) { return isAdmin_(me) || gm_(g).indexOf(me.id) >= 0; }).map(function (g) { return g.id; }); }
 function canSee_(db, me, s) { return isAdmin_(me) || myGroups_(db, me).indexOf(s.group) >= 0; }
-function mentorOf_(db, s) { var g = db.groups.filter(function (x) { return x.id === s.group; })[0]; return g && db.users.filter(function (u) { return u.id === g.mentor; })[0]; }
+function mentorsOf_(db, s) { var g = db.groups.filter(function (x) { return x.id === s.group; })[0]; var L = gm_(g); return db.users.filter(function (u) { return L.indexOf(u.id) >= 0; }); }
+function mentorOf_(db, s) { return mentorsOf_(db, s)[0]; }
+function mentorNames_(db, g) { var L = gm_(g); return db.users.filter(function (u) { return L.indexOf(u.id) >= 0; }).map(function (u) { return u.name; }).join(' و'); }
 function lastContact_(s) { var t = 0; (s.meets || []).forEach(function (m) { if (!m.cancel) t = Math.max(t, new Date(m.at).getTime()); }); return t; }
 function sinceDays_(s, now) { var t = lastContact_(s) || new Date(s.created || now).getTime(); return Math.floor((now - t) / DAY); }
 function pub_(s) { var c = JSON.parse(JSON.stringify(s)); Object.keys(c).forEach(function (k) { if (k.charAt(0) === '_') delete c[k]; }); return c; }
@@ -148,7 +152,7 @@ var API = {
   saveMe: function (db, me, o) { ['name', 'remind', 'tour'].forEach(function (k) { if (o && o[k] != null) me[k] = o[k]; }); return true; },
   saveFields: function (db, me, cats, fields) { adm_(me); db.cats = cats; db.fields = fields; return true; },
   saveSem: function (db, me, sem) { adm_(me); db.sem = String(sem || ''); return true; },
-  saveGroup: function (db, me, g) { adm_(me); var o = db.groups.filter(function (x) { return x.id === g.id; })[0]; if (o) { o.name = g.name; o.mentor = g.mentor || null; delete o.join; } else db.groups.push({ id: g.id || uid_('g'), name: g.name, mentor: g.mentor || null }); return true; },
+  saveGroup: function (db, me, g) { adm_(me); var o = db.groups.filter(function (x) { return x.id === g.id; })[0]; var L = g.mentors || (g.mentor ? [g.mentor] : []); if (!o) { o = { id: g.id || uid_('g') }; db.groups.push(o); } o.name = g.name; setGm_(o, L); delete o.join; return true; },
   delGroup: function (db, me, id) { adm_(me); if (db.students.some(function (s) { return s.group === id; })) throw new Error('انقل طلاب المجموعة أو احذفهم أولًا'); db.groups = db.groups.filter(function (x) { return x.id !== id; }); return true; },
   saveUser: function (db, me, u) {
     adm_(me); var o = db.users.filter(function (x) { return x.id === u.id; })[0];
@@ -157,7 +161,7 @@ var API = {
     if (u.role && u.role !== o.role) setRole_(db, o, u.role);
     return o.id;
   },
-  delUser: function (db, me, id) { adm_(me); var u = db.users.filter(function (x) { return x.id === id; })[0]; if (!u) return true; if (u.tgId && admins_().indexOf(u.tgId) >= 0) throw new Error('لا يمكن حذف مسؤول مسجّل في إعدادات الخادم'); db.groups.forEach(function (g) { if (g.mentor === id) g.mentor = null; }); db.users = db.users.filter(function (x) { return x !== u; }); if (u.tgId) tgSend_(u.tgId, 'أُوقف حسابك في «المعايشة التربوية».'); return true; },
+  delUser: function (db, me, id) { adm_(me); var u = db.users.filter(function (x) { return x.id === id; })[0]; if (!u) return true; if (u.tgId && admins_().indexOf(u.tgId) >= 0) throw new Error('لا يمكن حذف مسؤول مسجّل في إعدادات الخادم'); db.groups.forEach(function (g) { setGm_(g, gm_(g).filter(function (x) { return x !== id; })); }); db.users = db.users.filter(function (x) { return x !== u; }); if (u.tgId) tgSend_(u.tgId, 'أُوقف حسابك في «المعايشة التربوية».'); return true; },
   importRows: function (db, me, kind, rows) { adm_(me); return importRows_(db, kind, rows); },
   sendNotif: function (db, me, n) {
     adm_(me); n.id = n.id || uid_('t'); n.by = me.name; n.at = new Date().toISOString(); n.read = []; db.notifs.push(n);
@@ -189,7 +193,7 @@ function setRole_(db, u, role) {
  * students: [اسم الطالب، معرف تيليجرام، اسم المجموعة] */
 function importRows_(db, kind, rows) {
   var added = 0, updated = 0, skipped = [];
-  var grp = function (name) { name = String(name || '').trim(); if (!name) return null; var g = db.groups.filter(function (x) { return x.name === name; })[0]; if (!g) { g = { id: uid_('g'), name: name, mentor: null }; db.groups.push(g); } return g; };
+  var grp = function (name) { name = String(name || '').trim(); if (!name) return null; var g = db.groups.filter(function (x) { return x.name === name; })[0]; if (!g) { g = { id: uid_('g'), name: name, mentor: null, mentors: [] }; db.groups.push(g); } return g; };
   (rows || []).forEach(function (r, i) {
     r = (r || []).map(function (x) { return String(x == null ? '' : x).trim(); });
     if (!r.join('')) return;
@@ -198,7 +202,7 @@ function importRows_(db, kind, rows) {
       var tg = cleanTg_(r[2]);
       var u = db.users.filter(function (x) { return (tg && x.tg && x.tg.toLowerCase() === tg.toLowerCase()) || x.name === r[1]; })[0];
       if (u) { u.name = r[1]; if (tg) u.tg = tg; updated++; } else { u = { id: uid_('u'), tgId: null, tg: tg, name: r[1], role: 'invited' }; db.users.push(u); added++; }
-      g.mentor = u.id;
+      setGm_(g, gm_(g).concat([u.id]));
     } else if (kind === 'roster') {
       // [البريد، الاسم، الجنس، الدولة، الهاتف، تاريخ الميلاد، المجموعة]
       if (!r[1]) { skipped.push(i + 1); return; }
@@ -276,6 +280,7 @@ function onStart_(db, from) {
   if (admins_().indexOf(from.id) >= 0) { u = u || (uname && db.users.filter(function (x) { return x.tg && x.tg.toLowerCase() === uname.toLowerCase(); })[0]); if (u) { u.tgId = from.id; u.role = 'admin'; } else u = ensureAdmin_(db, from.id, tgName_(from), uname); }
   if (!u && uname) { u = db.users.filter(function (x) { return !x.tgId && x.tg && x.tg.toLowerCase() === uname.toLowerCase(); })[0]; if (u) { u.tgId = from.id; u.role = 'pending'; notifyJoin_(db, u, true); } }
   if (!u) { u = { id: uid_('u'), tgId: from.id, tg: uname, name: tgName_(from), role: 'pending' }; db.users.push(u); notifyJoin_(db, u, false); }
+  else if (u.role === 'invited') { u.role = 'pending'; notifyJoin_(db, u, true); }
   if (u.role === 'admin' || u.role === 'mentor') { setMenu_(from.id); if (u.role === 'admin') adminCmds_(from.id); tgSend_(from.id, T_(db, 'welcome', { 'الاسم': h_(u.name) }), mainKb_(u)); if (u.role === 'mentor' && missingIds_(db, u).length) tgSend_(from.id, T_(db, 'firstTask', {}) + '\n\n' + idsText_(db, u), idsKb_(u)); }
   else tgSend_(from.id, T_(db, 'pending', { 'الاسم': h_(tgName_(from)) }), { remove_keyboard: true });
 }
@@ -293,7 +298,7 @@ function onMessage_(db, msg) {
   if (adm && props_().getProperty('BC_' + from.id) === '?' && text && text.charAt(0) !== '/' && !Object.keys(BTN).some(function (k) { return BTN[k] === text; })) {
     props_().setProperty('BC_' + from.id, text);
     var ms = db.users.filter(function (x) { return x.role === 'mentor' && x.tgId; }), rows = [[{ text: '📣 أرسل لكل المربين (' + ms.length + ')', callback_data: 'bc:all' }]];
-    ms.forEach(function (x) { var g = db.groups.filter(function (y) { return y.mentor === x.id; }).map(function (y) { return y.name; }).join('، '); rows.push([{ text: x.name + (g ? ' — ' + g : ''), callback_data: 'bc:' + x.id }]); });
+    ms.forEach(function (x) { var g = db.groups.filter(function (y) { return gm_(y).indexOf(x.id) >= 0; }).map(function (y) { return y.name; }).join('، '); rows.push([{ text: x.name + (g ? ' — ' + g : ''), callback_data: 'bc:' + x.id }]); });
     rows.push([{ text: 'إلغاء', callback_data: 'bc:x' }]);
     return tgSend_(from.id, '<b>معاينة الرسالة</b>\n<blockquote>' + h_(text) + '</blockquote>\nلمن ترسلها؟', { inline_keyboard: rows });
   }
@@ -310,7 +315,7 @@ function idsText_(db, u) {
   return '👥 <b>معرّفات طلابك في تيليجرام</b>\n' + bar_(L.length - miss.length, L.length) + '  ' + (L.length - miss.length) + ' من ' + L.length + '\n\nبقي ' + miss.length + ' طالبًا بلا معرّف. أدخلها من الزر، فبها تراسل طلابك من التطبيق مباشرة، وتظهر في التذكيرات:\n' + miss.slice(0, 15).map(function (s) { return '• ' + h_(s.name); }).join('\n') + (miss.length > 15 ? '\n…' : '');
 }
 function linksText_(db, u) {
-  var gs = db.groups.filter(function (g) { return u.role === 'admin' || g.mentor === u.id; });
+  var gs = db.groups.filter(function (g) { return u.role === 'admin' || gm_(g).indexOf(u.id) >= 0; });
   if (!gs.length) return 'لم تُسند إليك مجموعة بعد.';
   return '🔗 <b>روابط تسجيل الطلاب</b>\nأرسل رابط كل مجموعة في مجموعة طلابها. يفتحه الطالب ويضغط على اسمه، فيُسجَّل معرّفه في تيليجرام تلقائيًا.\n' + gs.map(function (g) {
     var L = db.students.filter(function (s) { return s.group === g.id; }), n = L.filter(function (s) { return s.tgId || s.tg; }).length;
@@ -323,7 +328,7 @@ function helpText_(u) {
   else t += '📅 <b>مواعيد اليوم</b>: لقاءاتك اليوم وغدًا، والطلاب الأحق بالتواصل.\n📊 <b>حصيلة الأسبوع</b>: من تواصلت معهم هذا الأسبوع ومن تأخر.\n👥 <b>معرّفات طلابي</b>: كم بقي من طلابك بلا معرّف في تيليجرام، وزر لإدخالها.';
   return t + '\n\nوكل العمل نفسه (تسجيل اللقاءات والخانات والمواعيد) من التطبيق عبر زر «📱 فتح المعايشة».';
 }
-function studentsOf_(db, u) { var gs = db.groups.filter(function (g) { return g.mentor === u.id; }).map(function (g) { return g.id; }); return db.students.filter(function (s) { return gs.indexOf(s.group) >= 0; }); }
+function studentsOf_(db, u) { var gs = db.groups.filter(function (g) { return gm_(g).indexOf(u.id) >= 0; }).map(function (g) { return g.id; }); return db.students.filter(function (s) { return gs.indexOf(s.group) >= 0; }); }
 function sLine_(s, now) { var d = sinceDays_(s, now); return sName_(s) + ' — ' + (lastContact_(s) ? 'آخر تواصل قبل ' + d + ' يومًا' : 'لم يُلتقَ به بعد'); }
 function metThisWeek_(s, now) { var wk = weekKey_(new Date(now)); return (s.meets || []).some(function (m) { return !m.cancel && weekKey_(new Date(m.at)) === wk; }); }
 function todayText_(db, u, now) {
@@ -351,12 +356,12 @@ function reportText_(db, now) {
   if (!db.groups.length) return 'لا توجد مجموعات بعد.';
   var c = cfg_(db), t = '📊 <b>تقرير المجموعات</b>\nالأسبوع الذي يبدأ ' + weekKey_(new Date(now)) + '\n';
   db.groups.forEach(function (g) {
-    var L = db.students.filter(function (s) { return s.group === g.id; }), m = db.users.filter(function (x) { return x.id === g.mentor; })[0];
+    var L = db.students.filter(function (s) { return s.group === g.id; }), ms = db.users.filter(function (x) { return gm_(g).indexOf(x.id) >= 0; });
     var met = L.filter(function (s) { return metThisWeek_(s, now); }).length, in14 = L.filter(function (s) { var x = lastContact_(s); return x && now - x <= c.lateDays * DAY; }).length;
     var late = L.filter(function (s) { return sinceDays_(s, now) > c.lateDays; }).length, plan = L.filter(function (s) { return s.next && new Date(s.next).getTime() > now; }).length;
     var reg = L.filter(function (s) { return s.tg; }).length;
     var r = L.length ? in14 / L.length : 1, h = !L.length ? '⚪️ بلا طلاب' : r >= 0.75 ? '🟢 منتظمة' : r >= 0.4 ? '🟡 تحتاج متابعة' : '🔴 مقصّرة وتحتاج تدخلًا';
-    t += '\n<b>' + h_(g.name) + '</b> — ' + h + '\nالمربي: ' + (m ? h_(m.name) + (m.role === 'mentor' ? '' : ' (لم يفعّل حسابه بعد)') : 'لم يُحدَّد') +
+    t += '\n<b>' + h_(g.name) + '</b> — ' + h + '\n' + (ms.length > 1 ? 'المربيان: ' : 'المربي: ') + (ms.length ? ms.map(function (m) { return h_(m.name) + (m.role === 'mentor' || m.role === 'admin' ? '' : ' (لم يفعّل حسابه بعد)'); }).join(' و') : 'لم يُحدَّد') +
       '\n' + bar_(met, L.length) + '  تواصل مع ' + met + ' من ' + L.length + ' هذا الأسبوع\nمواعيد قادمة: ' + plan + ' · متأخرون: ' + late + ' · لهم معرّفات: ' + reg + '\n';
   });
   var pend = db.users.filter(function (u) { return u.role === 'pending'; });
@@ -364,7 +369,7 @@ function reportText_(db, now) {
   return t;
 }
 function notifyJoin_(db, u, listed) {
-  var g = db.groups.filter(function (x) { return x.mentor === u.id; })[0];
+  var g = db.groups.filter(function (x) { return gm_(x).indexOf(u.id) >= 0; })[0];
   var t = '⏳ <b>' + (listed ? 'طلب دخول من مربٍّ مسجّل في القائمة' : 'طلب دخول من شخص غير مسجّل في قائمة المربين') + '</b>\n' + h_(u.name) + (u.tg ? ' (@' + h_(u.tg) + ')' : '') + (g ? '\nمجموعته: ' + h_(g.name) : '');
   adminTgIds_(db).forEach(function (a) { tgSend_(a, t, { inline_keyboard: [[{ text: '✅ وافق', callback_data: 'ok:' + u.id }, { text: '✖️ ارفض', callback_data: 'no:' + u.id }]] }); });
 }
@@ -395,7 +400,7 @@ function handleUpdate_(db, up) {
           var t = db.users.filter(function (x) { return x.id === m[2]; })[0];
           if (t && t.role === 'pending') {
             if (m[1] === 'ok') setRole_(db, t, 'mentor');
-            else { tgSend_(t.tgId, 'نعتذر، لم تتم الموافقة على طلب دخولك.'); if (db.groups.some(function (g) { return g.mentor === t.id; })) { t.tgId = null; t.role = 'invited'; } else db.users = db.users.filter(function (x) { return x !== t; }); }
+            else { tgSend_(t.tgId, 'نعتذر، لم تتم الموافقة على طلب دخولك.'); if (db.groups.some(function (g) { return gm_(g).indexOf(t.id) >= 0; })) { t.tgId = null; t.role = 'invited'; } else db.users = db.users.filter(function (x) { return x !== t; }); }
             done = true; dirty = true;
           }
           tg_('answerCallbackQuery', { callback_query_id: cq.id, text: done ? 'تم' : 'سبق التعامل مع هذا الطلب' });
@@ -438,24 +443,24 @@ function tick() {
 function reminders_(db, now) {
   var dirty = false, today = mk_(new Date(now)), wk = weekKey_(new Date(now)), c = cfg_(db);
   db.students.forEach(function (s) {
-    var mentor = mentorOf_(db, s); if (!mentor || mentor.role !== 'mentor' || !mentor.tgId) return;
-    var R = mentor.remind || { day: true, morning: true, hour: true };
+    var MS = mentorsOf_(db, s).filter(function (m) { return (m.role === 'mentor' || m.role === 'admin') && m.tgId; }); if (!MS.length) return;
     if (s.next) {
       var t = new Date(s.next).getTime(), diff = t - now;
       if (!s._r || s._r.next !== s.next) { s._r = { next: s.next }; dirty = true; }
       var v = { 'الطالب': sName_(s), 'الموعد': fmt_(new Date(t)) };
-      if (R.day !== false && !s._r.d && diff > 20 * 3600e3 && diff <= 24 * 3600e3) { tgSend_(mentor.tgId, T_(db, 'remindDay', v), openKb_(mentor.tgId)); s._r.d = 1; dirty = true; }
-      if (R.morning !== false && !s._r.m && mk_(new Date(t)).date === today.date && today.h >= c.morningHour && diff > 75 * 60e3) { tgSend_(mentor.tgId, T_(db, 'remindMorning', v), openKb_(mentor.tgId)); s._r.m = 1; dirty = true; }
-      if (R.hour !== false && !s._r.h && diff > 0 && diff <= 3600e3) { tgSend_(mentor.tgId, T_(db, 'remindHour', v), openKb_(mentor.tgId)); s._r.h = 1; dirty = true; }
+      var send = function (flag, key) { MS.forEach(function (m) { var R = m.remind || {}; if (R[flag] !== false) tgSend_(m.tgId, T_(db, key, v), openKb_(m.tgId)); }); };
+      if (!s._r.d && diff > 20 * 3600e3 && diff <= 24 * 3600e3) { send('day', 'remindDay'); s._r.d = 1; dirty = true; }
+      if (!s._r.m && mk_(new Date(t)).date === today.date && today.h >= c.morningHour && diff > 75 * 60e3) { send('morning', 'remindMorning'); s._r.m = 1; dirty = true; }
+      if (!s._r.h && diff > 0 && diff <= 3600e3) { send('hour', 'remindHour'); s._r.h = 1; dirty = true; }
     }
     var days = sinceDays_(s, now);
     if (days > c.lateDays && s._late !== wk && today.h >= 9) {
-      tgSend_(mentor.tgId, T_(db, 'late', { 'الطالب': sName_(s), 'الأيام': days }), openKb_(mentor.tgId));
+      MS.forEach(function (m) { tgSend_(m.tgId, T_(db, 'late', { 'الطالب': sName_(s), 'الأيام': days }), openKb_(m.tgId)); });
       s._late = wk; dirty = true;
     }
   });
   if (today.dow === Number(c.weeklyDow) && today.h >= Number(c.weeklyHour)) db.users.forEach(function (u) {
-    if (u.role !== 'mentor' || !u.tgId || u._w === wk) return;
+    if ((u.role !== 'mentor' && u.role !== 'admin') || !u.tgId || u._w === wk) return;
     var L = studentsOf_(db, u).sort(function (a, b) { return sinceDays_(b, now) - sinceDays_(a, now); });
     if (!L.length) { u._w = wk; return; }
     var five = L.slice(0, c.weekGoal), late = L.filter(function (s) { return sinceDays_(s, now) > c.lateDays; });
@@ -483,7 +488,7 @@ function exportSheet_(db) {
   var d = function (iso) { return iso ? Utilities.formatDate(new Date(iso), TZ, 'yyyy-MM-dd') : ''; };
   var rows = db.students.map(function (s) {
     var m = mentorOf_(db, s), done = (s.meets || []).filter(function (x) { return !x.cancel; }).sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
-    var I = s.info || {}; var r = [s.name, s.tg ? '@' + s.tg : '', gName(s.group), m ? m.name : '', I.email || '', I.country || '', I.phone || '', I.birth || '', done.length, done.length ? d(done[done.length - 1].at) : '', s.next ? d(s.next) : ''];
+    var I = s.info || {}; var r = [s.name, s.tg ? '@' + s.tg : '', gName(s.group), mentorNames_(db, db.groups.filter(function (x) { return x.id === s.group; })[0]), I.email || '', I.country || '', I.phone || '', I.birth || '', done.length, done.length ? d(done[done.length - 1].at) : '', s.next ? d(s.next) : ''];
     F.forEach(function (f) {
       var N = (s.notes || []).filter(function (n) { return n.f === f.id; }).sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
       var lastCh = ''; N.forEach(function (n) { if (n.ch) lastCh = n.ch; });
@@ -499,7 +504,7 @@ function exportSheet_(db) {
   sh.setColumnWidths(1, row2.length, 220);
   var sh2 = ss.insertSheet('اللقاءات'); sh2.setRightToLeft(true);
   var mr = [['الطالب', 'المجموعة', 'المربي', 'التاريخ', 'الطريقة', 'المدة بالدقائق', 'تم؟', 'الخلاصة']];
-  db.students.forEach(function (s) { var m = mentorOf_(db, s); (s.meets || []).forEach(function (x) { mr.push([s.name, gName(s.group), m ? m.name : '', Utilities.formatDate(new Date(x.at), TZ, 'yyyy-MM-dd HH:mm'), x.mode || '', x.dur || 0, x.cancel ? 'لم يتم' : 'تم', x.sum || '']); }); });
+  db.students.forEach(function (s) { var m = mentorOf_(db, s); (s.meets || []).forEach(function (x) { mr.push([s.name, gName(s.group), mentorNames_(db, db.groups.filter(function (x) { return x.id === s.group; })[0]), Utilities.formatDate(new Date(x.at), TZ, 'yyyy-MM-dd HH:mm'), x.mode || '', x.dur || 0, x.cancel ? 'لم يتم' : 'تم', x.sum || '']); }); });
   sh2.getRange(1, 1, mr.length, mr[0].length).setValues(mr).setWrap(true).setVerticalAlignment('top');
   sh2.getRange(1, 1, 1, mr[0].length).setFontWeight('bold').setBackground('#e3f1ef'); sh2.setFrozenRows(1);
   try { var folder = file_().getParents().next(); DriveApp.getFileById(ss.getId()).moveTo(folder); } catch (e) {}

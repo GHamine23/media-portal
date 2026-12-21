@@ -95,4 +95,12 @@ const prev = sent.find(s => s[1].chat_id === 9 && /معاينة/.test(s[1].text 
 t('broadcast preview', !!prev);
 sent.length = 0; UPD.push({ update_id: 9e6 + 50, callback_query: { id: 'b', from: { id: 9 }, data: 'bc:all', message: { chat: { id: 9 }, message_id: 7 } } }); ctx.tick();
 t('broadcast sent to mentor', sent.some(s => s[1].chat_id === 5 && /اجتماع المربين/.test(s[1].text || '')));
+const gA = JSON.parse(content).groups[0];
+call(9, 'importRows', 'mentors', [[gA.name, 'مربٍّ ثانٍ', 'second_m']]);
+const gA2 = JSON.parse(content).groups.find(g => g.id === gA.id);
+t('two mentors in group', (gA2.mentors || []).length === 2);
+UPD.push({ update_id: 9e6 + 80, message: { chat: { id: 66, type: 'private' }, from: { id: 66, first_name: 'ث', username: 'second_m' }, text: '/start' } }); props.WEBHOOK = '0'; ctx.tick();
+const u66 = JSON.parse(content).users.find(u => u.tgId === 66);
+call(9, 'saveUser', { id: u66.id, role: 'mentor' });
+t('second mentor sees group', call(66, 'boot').result.students.length === call(5, 'boot').result.students.length);
 console.log(`${ok} نجح، ${bad} فشل`); process.exit(bad ? 1 : 0);

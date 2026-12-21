@@ -402,9 +402,15 @@ const ageOf = s => { const b = (s.info || {}).birth || ''; const m = b.match(/^(
 const infoLine = s => { const I = s.info || {}, a = ageOf(s); return [I.country, a ? `${a} سنة` : ''].filter(Boolean).join(' · '); };
 const fName = id => (F(id) || { name: 'خانة محذوفة' }).name;
 const groupName = id => (G(id) || { name: 'بلا مجموعة' }).name;
-const mentorOfS = s => { const g = G(s.group); return g && U(g.mentor); };
+const gm = g => (g && (Array.isArray(g.mentors) ? g.mentors : g.mentor ? [g.mentor] : [])) || [];
+const mentorsOf = g => gm(g).map(U).filter(Boolean);
+const mentorNamesOf = g => mentorsOf(g).map(u => u.name).join(' و');
+const mentorsOfS = s => mentorsOf(G(s.group));
+const myGroups = () => DB.groups.filter(g => gm(g).includes(DB.me.id));
+const isAdminMentor = () => isAdmin() && myGroups().length > 0;
+const myStudents = () => { const ids = myGroups().map(g => g.id); return DB.students.filter(s => ids.includes(s.group)); };
 const mine = () => DB.students;
-const visFields = s => { const m = (mentorOfS(s) || {}).id; return DB.fields.filter(f => { const c = f.scope || {}; const okM = !c.m || c.m === 'all' || (c.m === 'only' ? (c.ml || []).includes(m) : !(c.ml || []).includes(m)); const okS = !c.s || c.s === 'all' || (c.s === 'only' ? (c.sl || []).includes(s.id) : !(c.sl || []).includes(s.id)); return okM && okS; }); };
+const visFields = s => { const ms = gm(G(s.group)); return DB.fields.filter(f => { const c = f.scope || {}; const okM = !c.m || c.m === 'all' || (c.m === 'only' ? ms.some(m => (c.ml || []).includes(m)) : !ms.some(m => (c.ml || []).includes(m))); const okS = !c.s || c.s === 'all' || (c.s === 'only' ? (c.sl || []).includes(s.id) : !(c.sl || []).includes(s.id)); return okM && okS; }); };
 const notesOf = (s, f) => s.notes.filter(n => n.f === f).sort((a, b) => new Date(a.at) - new Date(b.at));
 const lastCh = (s, f) => { let c = ''; notesOf(s, f).forEach(n => { if (n.ch) c = n.ch; }); return c; };
 const chCls = (f, ch) => { if (!f || !ch) return ''; const i = f.opts.indexOf(ch), n = f.opts.length; if (i < 0 || n < 2) return 'c1'; const r = i / (n - 1); return r === 0 ? 'c0' : r < .5 ? 'c1' : r < 1 ? 'c2' : 'c3'; };
@@ -471,18 +477,18 @@ const confirmDel = (title, label, cb) => actions(title, [{ t: label, d: 1 }], ()
 /* ---------- الحالة ---------- */
 let tab = 'home', stu = null, seg = 'fields', q = '', from = 'home', calV = 'week', calRef = now(), stView = 'list', stViewSet = false;
 const curView = () => stViewSet ? stView : (desk ? 'table' : 'list');
-const tabsFor = () => isAdmin() ? [['board', 'اللوحة', 'board'], ['st', 'الطلاب', 'users'], ['cal', 'التقويم', 'cal'], ['more', 'الإدارة', 'more']] : [['home', 'اليوم', 'home'], ['st', 'الطلاب', 'users'], ['cal', 'التقويم', 'cal'], ['more', 'المزيد', 'more']];
+const tabsFor = () => isAdmin() ? (isAdminMentor() ? [['mine', 'مجموعتي', 'home']] : []).concat([['board', 'اللوحة', 'board'], ['st', 'الطلاب', 'users'], ['cal', 'التقويم', 'cal'], ['more', 'الإدارة', 'more']]) : [['home', 'اليوم', 'home'], ['st', 'الطلاب', 'users'], ['cal', 'التقويم', 'cal'], ['more', 'المزيد', 'more']];
 
 /* ---------- اليوم (المربي) ---------- */
-function vHome() {
-  const L = mine(), ws = weekStart(), we = new Date(+ws + 7 * DAY);
+function vHome(L0) {
+  const L = L0 || mine(), ws = weekStart(), we = new Date(+ws + 7 * DAY);
   const today = L.filter(s => s.next && dd(s.next) === 0).sort((a, b) => new Date(a.next) - new Date(b.next));
   const tom = L.filter(s => s.next && dd(s.next) === 1);
   const late = L.filter(s => wstat(s)[1] === 'late').sort((a, b) => sinceDays(b) - sinceDays(a));
   const wait = L.filter(s => wstat(s)[1] === 'wait').sort((a, b) => sinceDays(b) - sinceDays(a));
   const done = L.filter(s => metIn(s, ws, we)).length, goal = Math.min(GOAL(), L.length);
   const nn = DB.notifs.filter(n => !(n.read || []).includes(DB.me.id));
-  let h = navbar('اليوم', { sub: `${fd(now())}${DB.sem ? ' · ' + esc(DB.sem) : ''}`, lead: bellBtn() }) + '<div class="body">';
+  let h = navbar(L0 ? 'مجموعتي' : 'اليوم', { sub: `${fd(now())}${DB.sem ? ' · ' + esc(DB.sem) : ''}`, lead: bellBtn() }) + '<div class="body">';
   if (L.length && regCount(L) < L.length) h += `<div class="task"><div class="k">مهمتك الأولى: معرّفات طلابك</div><p>أدخلت معرّفات ${regCount(L)} من ${L.length} من طلابك.</p><div class="meter"><i style="width:${Math.round(100 * regCount(L) / L.length)}%"></i></div><button class="go" data-a="ids">أدخل المعرّفات</button></div>`;
   if (nn.length) h += sec('', nn.slice(-1).map(n => row({ icon: 'bell', ic: 'p', t: esc(n.text), s: `من ${esc(n.by)} · ${fd(n.at)}`, act: 'notifs' })));
   for (const s of today) h += `<div class="hero"><div class="k">لقاء اليوم</div><h2>${esc(s.name)}</h2><div class="t">${ft(s.next)}</div><button class="go" data-a="start" data-s="${s.id}">ابدأ اللقاء</button></div>`;
@@ -512,11 +518,11 @@ function vBoard() {
   const pend = DB.users.filter(u => u.role === 'pending');
   let h = navbar('اللوحة', { sub: `${DB.sem ? esc(DB.sem) + ' · ' : ''}الأسبوع من ${fd(ws)}` }) + '<div class="body">';
   h += `<div class="tiles"><div class="tile"><b>${all.length}</b><span>طالبًا</span></div><div class="tile ok"><b>${met}</b><span>تواصلوا هذا الأسبوع</span></div><div class="tile"><b>${meetsW}</b><span>لقاءً هذا الأسبوع</span></div><div class="tile bad"><b>${late}</b><span>متأخرًا أكثر من ${LATE()} يومًا</span></div></div>`;
-  h += sec('طلبات الدخول', pend.map(u => row({ icon: 'user', ic: 'o', t: esc(u.name) + (u.tg ? ` <span class="tgu">@${esc(u.tg)}</span>` : ''), s: DB.groups.some(g => g.mentor === u.id) ? `مسجّل في القائمة: ${esc(DB.groups.filter(g => g.mentor === u.id).map(g => g.name).join('، '))}` : 'غير مسجّل في قائمة المربين', act: 'approve', data: `data-u="${u.id}"` })), { hc: 'rd' });
-  const gsub = (g, st) => { const m = U(g.mentor); return `${m ? esc(m.name) : 'بلا مربٍّ'} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع${st.plan ? ` · ${st.plan} مواعيد قادمة` : ''}${st.late ? ` · ${st.late} متأخرون` : ''} · ${idsLine(st.L)}`; };
+  h += sec('طلبات الدخول', pend.map(u => row({ icon: 'user', ic: 'o', t: esc(u.name) + (u.tg ? ` <span class="tgu">@${esc(u.tg)}</span>` : ''), s: DB.groups.some(g => gm(g).includes(u.id)) ? `مسجّل في القائمة: ${esc(DB.groups.filter(g => gm(g).includes(u.id)).map(g => g.name).join('، '))}` : 'غير مسجّل في قائمة المربين', act: 'approve', data: `data-u="${u.id}"` })), { hc: 'rd' });
+  const gsub = (g, st) => { const m = mentorNamesOf(g); return `${m ? esc(m) : 'بلا مربٍّ'} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع${st.plan ? ` · ${st.plan} مواعيد قادمة` : ''}${st.late ? ` · ${st.late} متأخرون` : ''} · ${idsLine(st.L)}`; };
   const hfoot = `منتظمة: تواصل المربي مع ثلاثة أرباع طلابه فأكثر خلال ${LATE()} يومًا. تحتاج متابعة: من الخُمسين إلى ثلاثة الأرباع. مقصّرة: أقل من ذلك.`;
   if (desk && DB.groups.length) h += `<section class="sec"><div class="hd">المجموعات</div><div class="gcards">${DB.groups.map(g => { const st = groupStats(g); return `<div class="gcard"><button class="gh" data-a="grp" data-g="${g.id}"><span class="tx"><b>${esc(g.name)} <span class="chip ${st.health[1]}">${st.health[0]}</span></b><small>${gsub(g, st)}</small></span>${ic('chev', 'chev')}</button>${st.L.length ? wkTable(st.L) : '<div class="empty">لا طلاب في هذه المجموعة.</div>'}</div>`; }).join('')}</div><div class="ft">${hfoot}</div></section>`;
-  else h += sec('المجموعات', DB.groups.map(g => { const st = groupStats(g), m = U(g.mentor); return row({ t: `${esc(g.name)} <span class="chip ${st.health[1]}">${st.health[0]}</span>`, s: `${m ? esc(m.name) : 'بلا مربٍّ'} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع${st.plan ? ` · ${st.plan} مواعيد قادمة` : ''}${st.late ? ` · ${st.late} متأخرون` : ''}`, act: 'grp', data: `data-g="${g.id}"` }); }), { f: `منتظمة: تواصل المربي مع ثلاثة أرباع طلابه فأكثر خلال ${LATE()} يومًا. تحتاج متابعة: من الخُمسين إلى ثلاثة الأرباع. مقصّرة: أقل من ذلك.` });
+  else h += sec('المجموعات', DB.groups.map(g => { const st = groupStats(g), m = mentorNamesOf(g); return row({ t: `${esc(g.name)} <span class="chip ${st.health[1]}">${st.health[0]}</span>`, s: `${m ? esc(m) : 'بلا مربٍّ'} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع${st.plan ? ` · ${st.plan} مواعيد قادمة` : ''}${st.late ? ` · ${st.late} متأخرون` : ''}`, act: 'grp', data: `data-g="${g.id}"` }); }), { f: `منتظمة: تواصل المربي مع ثلاثة أرباع طلابه فأكثر خلال ${LATE()} يومًا. تحتاج متابعة: من الخُمسين إلى ثلاثة الأرباع. مقصّرة: أقل من ذلك.` });
   if (!DB.groups.length) h += `<div class="empty">لا توجد مجموعات بعد. ابدأ من «الإدارة» بإضافة المجموعات والمربين والطلاب.</div>`;
   const choice = DB.fields.filter(f => f.opts && f.opts.length);
   if (all.length) h += `<section class="sec"><div class="hd">الخانات: آخر اختيار لكل طالب</div><div class="statg">${choice.map(f => { const cnt = {}; let n = 0; all.forEach(s => { const c = lastCh(s, f.id); if (c) { cnt[c] = (cnt[c] || 0) + 1; n++; } }); return `<div class="grp stat"><div class="row ni"><span class="tx"><b>${esc(f.name)}</b><small>${n ? `قُيِّم ${n} من ${all.length} طلاب` : 'لم يُقيَّم أحد بعد'}</small></span></div>${n ? f.opts.map(o => `<div class="bar2"><span>${esc(o)}</span><i class="${chCls(f, o)}" style="width:${Math.round(100 * (cnt[o] || 0) / n)}%"></i><b>${cnt[o] || 0}</b></div>`).join('') : ''}</div>`; }).join('')}</div></section>`;
@@ -530,8 +536,8 @@ function wkTable(L) {
   return `<div class="grp tw"><table class="wk"><thead><tr><th>الطالب</th>${W.map((w, i) => `<th>${i === 3 ? 'هذا الأسبوع' : `${w.getDate()} ${MN[w.getMonth()]}`}</th>`).join('')}</tr></thead><tbody>${L.map(s => `<tr data-a="stu" data-s="${s.id}"><td>${esc(s.name)}</td>${W.map(w => cell(s, w)).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function groupSheet(g) {
-  const st = groupStats(g), m = U(g.mentor);
-  sheet(g.name, sec('', [row({ t: 'المربي', v: m ? esc(m.name) : 'بلا مربٍّ' }), row({ t: 'الحالة', v: `<span class="chip ${st.health[1]}">${st.health[0]}</span>` }), row({ t: `تواصل خلال ${LATE()} يومًا`, v: `${st.in14} من ${st.L.length}` })]) +
+  const st = groupStats(g), m = mentorNamesOf(g);
+  sheet(g.name, sec('', [row({ t: gm(g).length > 1 ? 'المربون' : 'المربي', v: m ? esc(m) : 'بلا مربٍّ' }), row({ t: 'الحالة', v: `<span class="chip ${st.health[1]}">${st.health[0]}</span>` }), row({ t: `تواصل خلال ${LATE()} يومًا`, v: `${st.in14} من ${st.L.length}` })]) +
     (st.L.length ? `<section class="sec"><div class="hd">التواصل في آخر أربعة أسابيع</div>${wkTable(st.L)}</section>` : '') +
     sec('الطلاب هذا الأسبوع', st.L.map(stRow)), { cancel: 'إغلاق' });
 }
@@ -566,7 +572,7 @@ function vStudents() {
   const adm = isAdmin();
   let body;
   if (curView() === 'table') body = L.length ? stTable(L) : '';
-  else if (adm) body = DB.groups.map(g => { const gl = L.filter(s => s.group === g.id); const st = groupStats(g); return gl.length ? sec(`${esc(g.name)} · ${esc((U(g.mentor) || { name: 'بلا مربٍّ' }).name)} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع`, gl.map(stRow)) : ''; }).join('') + sec('بلا مجموعة', L.filter(s => !G(s.group)).map(stRow));
+  else if (adm) body = DB.groups.map(g => { const gl = L.filter(s => s.group === g.id); const st = groupStats(g); return gl.length ? sec(`${esc(g.name)} · ${esc(mentorNamesOf(g) || 'بلا مربٍّ')} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع`, gl.map(stRow)) : ''; }).join('') + sec('بلا مجموعة', L.filter(s => !G(s.group)).map(stRow));
   else body = sec('', L.map(stRow));
   return navbar('الطلاب', { sub: `${mine().length} طلاب`, lead: bellBtn(), trail: adm ? `<button class="nb" data-a="stnew" aria-label="إضافة طالب">${ic('plus')}</button>` : '' }) +
     `<div class="search">${ic('search')}<input id="q" type="search" placeholder="ابحث باسم الطالب أو معرّفه" value="${esc(q)}" aria-label="بحث"></div><div class="body ${curView() === 'table' ? 'wide' : ''}"><div class="seg">${[['list', 'قائمة'], ['table', 'جدول شامل']].map(x => `<button class="${curView() === x[0] ? 'on' : ''}" data-a="stv" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>${body || '<div class="empty">لا يوجد طلاب.</div>'}</div>`;
@@ -576,7 +582,7 @@ function vStudents() {
 function vStudent() {
   const s = S(stu); if (!s) { stu = null; return vStudents(); }
   const w = wstat(s), back = { home: 'اليوم', cal: 'التقويم', st: 'الطلاب', board: 'اللوحة' }[from] || 'رجوع';
-  let h = navbar(s.name, { small: 1, lead: `<button class="nb" data-a="back">${ic('back')}${back}</button>`, trail: `<button class="nb" data-a="stedit" data-s="${s.id}">تعديل</button>` }) + `<div class="body"><div class="who">${avatar(s, avCls(w[1]))}<h1>${esc(s.name)}</h1>${s.tg ? `<p dir="ltr">@${esc(s.tg)}</p>` : ''}<p class="${w[1] === 'late' ? 'rdt' : w[1] === 'ok' ? 'okt' : ''}">${esc(w[0])}</p>${infoLine(s) ? `<p>${esc(infoLine(s))}</p>` : ''}<p>${esc(groupName(s.group))}${isAdmin() && mentorOfS(s) ? ' · ' + esc(mentorOfS(s).name) : ''}${s.next ? ` · الموعد القادم: ${fd(s.next)}، ${ft(s.next)}` : ''}</p></div>`;
+  let h = navbar(s.name, { small: 1, lead: `<button class="nb" data-a="back">${ic('back')}${back}</button>`, trail: `<button class="nb" data-a="stedit" data-s="${s.id}">تعديل</button>` }) + `<div class="body"><div class="who">${avatar(s, avCls(w[1]))}<h1>${esc(s.name)}</h1>${s.tg ? `<p dir="ltr">@${esc(s.tg)}</p>` : ''}<p class="${w[1] === 'late' ? 'rdt' : w[1] === 'ok' ? 'okt' : ''}">${esc(w[0])}</p>${infoLine(s) ? `<p>${esc(infoLine(s))}</p>` : ''}<p>${esc(groupName(s.group))}${isAdmin() && mentorsOfS(s).length ? ' · ' + esc(mentorNamesOf(G(s.group))) : ''}${s.next ? ` · الموعد القادم: ${fd(s.next)}، ${ft(s.next)}` : ''}</p></div>`;
   h += `<div class="quick"><button data-a="start" data-s="${s.id}">${ic('play')}ابدأ لقاءً</button><button data-a="sched" data-s="${s.id}">${ic('cal')}الموعد</button><button data-a="msg" data-s="${s.id}">${ic('send')}راسله</button></div>`;
   h += `<div class="seg">${[['fields', 'الخانات'], ['all', 'العرض الشامل']].concat(desk ? [] : [['meets', 'اللقاءات']]).map(x => `<button class="${(desk && seg === 'meets' ? 'fields' : seg) === x[0] ? 'on' : ''}" data-a="seg" data-g="${x[0]}">${x[1]}</button>`).join('')}</div>`;
   const VF = visFields(s);
@@ -613,9 +619,10 @@ function vMore() {
 
 /* ---------- العرض ---------- */
 function render() {
+  if (tab === 'mine' && !(DB.me.role === 'admin' && myGroups().length)) tab = 'board';
   document.body.classList.toggle('desk', desk);
   $('#tabsin').innerHTML = tabsFor().map(t => `<button class="${tab === t[0] && !stu ? 'on' : ''}" data-a="tab" data-t="${t[0]}">${ic(t[2])}${t[1]}</button>`).join('');
-  $('#app').innerHTML = stu ? vStudent() : tab === 'home' ? vHome() : tab === 'board' ? vBoard() : tab === 'cal' ? vCal() : tab === 'st' ? vStudents() : vMore();
+  $('#app').innerHTML = stu ? vStudent() : tab === 'home' ? vHome() : tab === 'mine' ? vHome(myStudents()) : tab === 'board' ? vBoard() : tab === 'cal' ? vCal() : tab === 'st' ? vStudents() : vMore();
   const qi = $('#q'); if (qi) qi.addEventListener('input', () => { q = qi.value; const p = qi.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); });
 }
 MQ.addEventListener('change', e => { desk = e.matches; if (DB) render(); });
@@ -691,22 +698,28 @@ function endMeet() {
 /* ---------- إدارة: المجموعات والمربون ---------- */
 const roleText = u => !u ? '' : u.role === 'mentor' ? 'حسابه مفعّل' : u.role === 'pending' ? 'ينتظر موافقتك' : u.role === 'admin' ? 'مسؤول' : 'لم يدخل البوت بعد';
 function groupsSheet() {
-  resheet('المجموعات والمربون', sec('', DB.groups.map(g => { const m = U(g.mentor), L = DB.students.filter(s => s.group === g.id); return row({ t: esc(g.name), s: `${m ? `${esc(m.name)}${m.tg ? ' <span class="tgu">@' + esc(m.tg) + '</span>' : ''} · ${roleText(m)}` : 'بلا مربٍّ'}<br>${idsLine(L)}`, act: 'gedit', data: `data-g="${g.id}"` }); }).concat([row({ icon: 'plus', t: 'إضافة مجموعة', cls: 'act', act: 'gedit', nochev: 1 })])) +
+  resheet('المجموعات والمربون', sec('', DB.groups.map(g => { const ms = mentorsOf(g), L = DB.students.filter(s => s.group === g.id); return row({ t: esc(g.name), s: `${ms.length ? ms.map(m => `${esc(m.name)}${m.tg ? ' <span class="tgu">@' + esc(m.tg) + '</span>' : ''} · ${roleText(m)}`).join('<br>') : 'بلا مربٍّ'}<br>${idsLine(L)}`, act: 'gedit', data: `data-g="${g.id}"` }); }).concat([row({ icon: 'plus', t: 'إضافة مجموعة', cls: 'act', act: 'gedit', nochev: 1 })])) +
     sec('المسؤولون', DB.users.filter(u => u.role === 'admin').map(u => row({ t: esc(u.name), s: u.tg ? '@' + esc(u.tg) : '' }))), { cancel: 'إغلاق' });
 }
 function groupEdit(g) {
-  const isNew = !g; g = g || { id: uid('g'), name: '', mentor: null }; const m = U(g.mentor) || null;
+  const isNew = !g; g = g || { id: uid('g'), name: '', mentors: [] };
+  const ms = isNew ? [] : mentorsOf(g);
   sheet(isNew ? 'مجموعة جديدة' : g.name, sec('', [field('اسم المجموعة', inp('gn', g.name))]) +
-    sec('المربي', [field('الاسم', inp('mn', m ? m.name : '')), field('تيليجرام', inp('mtg', m ? m.tg : '', 'text', 'dir="ltr" placeholder="username" autocapitalize="off"'))].concat(m ? [row({ t: 'حالة الحساب', v: roleText(m) })] : []), { f: 'يدخل المربي بإرسال /start إلى البوت من حسابه، فيصلك طلبه للموافقة.' }) +
-    (m && m.role === 'pending' ? sec('', [row({ t: 'وافق على دخوله', cls: 'act', act: 'uok', nochev: 1, data: `data-u="${m.id}"` })]) : '') +
-    (m ? sec('', [row({ t: 'اجعله مسؤولًا', act: 'uadm', nochev: 1, data: `data-u="${m.id}"` }), row({ t: 'إيقاف حساب المربي', cls: 'dng', act: 'udel', nochev: 1, data: `data-u="${m.id}"` })]) : '') +
+    (isNew ? sec('', [`<div class="note"><p class="mut">احفظ المجموعة أولًا، ثم أضف إليها مربيها من هذه الصفحة.</p></div>`]) :
+      sec('المربون', ms.map(m => row({ t: esc(m.name), s: `${m.tg ? '<span class="tgu">@' + esc(m.tg) + '</span> · ' : ''}${roleText(m)}`, act: 'mrm', nochev: 1, data: `data-g="${g.id}" data-u="${m.id}"`, tail: '<span class="pillb" role="button">إزالة</span>' })).concat(ms.length ? [] : ['<div class="row ni"><span class="tx"><small>لا مربين في هذه المجموعة بعد.</small></span></div>']).concat([row({ icon: 'plus', t: 'إضافة مربٍّ', cls: 'act', act: 'madd', nochev: 1, data: `data-g="${g.id}"` })])) +
+      ms.filter(m => m.role === 'pending').map(m => sec('', [row({ t: `وافق على دخول ${esc(m.name)}`, cls: 'act', act: 'uok', nochev: 1, data: `data-u="${m.id}"` })])).join('')) +
     (isNew ? '' : sec('', [row({ t: 'حذف المجموعة', cls: 'dng', act: 'gdel', nochev: 1, data: `data-g="${g.id}"` })])),
-    { done: () => { const n = $('#gn').value.trim(); if (!n) { toast('اكتب اسم المجموعة'); return false; } const mn = $('#mn').value.trim(), mt = $('#mtg').value.trim().replace(/^@/, '');
-      (async () => { try { let mid = null; if (mn || mt) mid = await save('saveUser', { id: m ? m.id : null, name: mn || (m && m.name) || mt, tg: mt }); await save('saveGroup', { id: g.id, name: n, mentor: mid }); await reload(); toast('حُفظ'); setTimeout(groupsSheet, 380); } catch (_) {} })(); } });
+    { done: () => { const n = $('#gn').value.trim(); if (!n) { toast('اكتب اسم المجموعة'); return false; }
+      (async () => { try { await save('saveGroup', { id: g.id, name: n, mentors: gm(g) }); await reload(); toast('حُفظ'); if (isNew) setTimeout(() => groupEdit(G(g.id)), 380); else setTimeout(groupsSheet, 380); } catch (_) {} })(); } });
+}
+function mentorAddSheet(g) {
+  sheet('إضافة مربٍّ إلى ' + g.name, sec('', [field('الاسم', inp('mn', '')), field('معرّف تيليجرام', inp('mtg', '', 'text', 'dir="ltr" placeholder="username" autocapitalize="off"'))], { f: 'يدخل المربي بإرسال /start إلى البوت من حسابه، فيصلك طلبه للموافقة.' }),
+    { done: () => { const mn = $('#mn').value.trim(), mt = $('#mtg').value.trim().replace(/^@/, ''); if (!mn && !mt) { toast('اكتب اسم المربي أو معرّفه'); return false; }
+      (async () => { try { const id = await save('saveUser', { name: mn || mt, tg: mt }); await save('saveGroup', { id: g.id, name: g.name, mentors: gm(G(g.id)).concat(id) }); await reload(); toast('أُضيف المربي'); setTimeout(() => groupEdit(G(g.id)), 380); } catch (_) {} })(); } });
 }
 function approveSheet(u) {
-  sheet('طلب دخول', sec('', [row({ t: esc(u.name), s: u.tg ? '@' + esc(u.tg) : '' })]) + `<section class="sec"><div class="hd">يدخل مربيًا لمجموعة</div><div class="grp"><label class="row ni fld">${sel('apg', [['', 'المجموعة المسجّل لها']].concat(DB.groups.map(g => [g.id, g.name + (g.mentor && g.mentor !== u.id ? ' (لها مربٍّ)' : '')])), (DB.groups.find(g => g.mentor === u.id) || {}).id || '')}</label></div></section>` + sec('', [row({ t: 'رفض الطلب', cls: 'dng', act: 'udel', nochev: 1, data: `data-u="${u.id}"` })]),
-    { doneT: 'وافق', done: () => { (async () => { try { const gid = $('#apg') && $('#apg').value; if (gid) { const g = G(gid); await save('saveGroup', { id: g.id, name: g.name, mentor: u.id }); } await save('saveUser', { id: u.id, role: 'mentor' }); await reload(); toast('تمت الموافقة، ووصلته رسالة من البوت'); } catch (_) {} })(); } });
+  sheet('طلب دخول', sec('', [row({ t: esc(u.name), s: u.tg ? '@' + esc(u.tg) : '' })]) + `<section class="sec"><div class="hd">يدخل مربيًا لمجموعة</div><div class="grp"><label class="row ni fld">${sel('apg', [['', 'المجموعة المسجّل لها']].concat(DB.groups.map(g => [g.id, g.name + (gm(g).filter(x => x !== u.id).length ? ` (لها ${gm(g).filter(x => x !== u.id).length === 1 ? 'مربٍّ' : gm(g).filter(x => x !== u.id).length + ' مربين'})` : '')])), (DB.groups.find(g => gm(g).includes(u.id)) || {}).id || '')}</label></div></section>` + sec('', [row({ t: 'رفض الطلب', cls: 'dng', act: 'udel', nochev: 1, data: `data-u="${u.id}"` })]),
+    { doneT: 'وافق', done: () => { (async () => { try { const gid = $('#apg') && $('#apg').value; if (gid) { const g = G(gid); await save('saveGroup', { id: g.id, name: g.name, mentors: gm(g).includes(u.id) ? gm(g) : gm(g).concat(u.id) }); } await save('saveUser', { id: u.id, role: 'mentor' }); await reload(); toast('تمت الموافقة، ووصلته رسالة من البوت'); } catch (_) {} })(); } });
 }
 /* ---------- إدارة: استيراد جماعي ---------- */
 const impSeg = kind => `<div class="seg">${[['roster', 'ملف التسجيل'], ['mentors', 'المربون']].map(x => `<button class="${kind === x[0] ? 'on' : ''}" data-a="impk" data-k="${x[0]}">${x[1]}</button>`).join('')}</div>`;
@@ -909,6 +922,8 @@ document.addEventListener('click', e => {
     case 'meedit': sheet('اسمك', sec('', [`<input class="in1" id="nm" value="${esc(DB.me.name)}" aria-label="الاسم">`]), { done: () => { const v = $('#nm').value.trim(); if (!v) return false; DB.me.name = v; save('saveMe', { name: v }).catch(() => {}); render(); } }); break;
     case 'semedit': sheet('الفصل الحالي', sec('', [`<input class="in1" id="nm" value="${esc(DB.sem || '')}" placeholder="مثلًا: الفصل السابع" aria-label="الفصل">`]), { done: () => { DB.sem = $('#nm').value.trim(); save('saveSem', DB.sem).catch(() => {}); render(); } }); break;
     case 'groups': groupsSheet(); break;
+    case 'madd': mentorAddSheet(G(b.dataset.g)); break;
+    case 'mrm': { const g = G(b.dataset.g), u = U(b.dataset.u); confirmDel(`إزالة ${u ? u.name : 'المربي'} من مجموعة ${g.name}؟ يبقى حسابه كما هو.`, 'إزالة من المجموعة', () => { save('saveGroup', { id: g.id, name: g.name, mentors: gm(g).filter(x => x !== b.dataset.u) }).then(reload).then(() => { toast('أُزيل من المجموعة'); setTimeout(() => groupEdit(G(g.id)), 380); }).catch(() => {}); }); break; }
     case 'gedit': groupEdit(b.dataset.g ? G(b.dataset.g) : null); break;
     case 'gdel': confirmDel('حذف المجموعة؟', 'حذف', () => { save('delGroup', b.dataset.g).then(reload).then(() => { toast('حُذفت'); setTimeout(groupsSheet, 380); }).catch(() => {}); }); break;
     case 'uok': save('saveUser', { id: b.dataset.u, role: 'mentor' }).then(reload).then(() => { toast('تمت الموافقة'); setTimeout(groupsSheet, 380); }).catch(() => {}); closeSheet(); break;
