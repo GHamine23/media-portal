@@ -261,8 +261,6 @@ a.row{text-decoration:none;color:var(--ac)}
 .lk{border:0;background:none;color:var(--l2);font-size:14px;text-decoration:underline;min-height:32px;padding:0}
 .fi.num{flex:none;width:76px;text-align:center}
 .fi.num.w{width:9em;text-align:start}
-.joinr .lnk{direction:ltr;text-align:left;font-size:13px;word-break:break-all;color:var(--l2)}
-.joinr{gap:12px}
 .gcards{display:flex;flex-direction:column;gap:14px}
 .two{display:flex;flex-direction:column;gap:24px}
 .gcard{background:var(--card);border-radius:14px;overflow:hidden}
@@ -329,6 +327,20 @@ a.row{text-decoration:none;color:var(--ac)}
 .tb.p{background:var(--ac);color:#fff;flex:1.4}
 .tskip{display:block;margin:6px auto 0;border:0;background:none;color:var(--l2);font:inherit;font-size:14px;min-height:40px;padding:0 12px;text-decoration:underline}
 
+/* ---------- معرّفات الطلاب ---------- */
+.task{background:var(--card);border:1.5px solid var(--ac);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.task .k{font-size:19px;font-weight:800;color:var(--acInk)}
+.task p{margin:0;font-size:16px;line-height:1.6}
+.task .go{border:0;border-radius:12px;background:var(--ac);color:#fff;font-weight:700;font-size:17px;min-height:46px}
+.meter{height:8px;border-radius:99px;background:var(--acT);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ac);border-radius:99px}
+.idsc{padding:4px 16px 10px;font-weight:700;color:var(--acInk);font-size:16px}
+.idr{gap:6px 12px;flex-wrap:wrap}
+.idr .tx{flex:1;min-width:0}
+.ierr{flex-basis:100%;color:var(--rd);font-size:14px;line-height:1.6}
+.idr .fi.tgi{flex:none;width:min(46%,12em);direction:ltr;text-align:left}
+.idr.bad .fi.tgi{outline:2px solid var(--rd);background:var(--rdT)}
+
 </style>
 </head>
 <body>
@@ -338,7 +350,7 @@ a.row{text-decoration:none;color:var(--ac)}
 <div class="wrapS" id="sw"><div class="sheet" id="sheet"></div></div>
 <div class="acts" id="acts"></div>
 <div class="toast" id="toast" role="status"></div>
-<script>window.MUAYSHA_K='<?= K ?>';</script>
+<script>window.MUAYSHA_K='<?= K ?>';window.MUAYSHA_DO='<?= D ?>';</script>
 <script>
 /* المعايشة التربوية — الواجهة (تُقدَّم من Google Apps Script) */
 {
@@ -380,8 +392,8 @@ const LATE = () => Math.max(1, Number((DB && DB.cfg || {}).lateDays) || 14);
 const GOAL = () => Math.max(1, Number((DB && DB.cfg || {}).weekGoal) || 5);
 const MQ = matchMedia('(min-width:1000px)');
 let desk = MQ.matches;
-const regCount = L => L.filter(s => s.tgId || s.tg).length;
-const copyText = async (t, msg) => { try { await navigator.clipboard.writeText(t); } catch (_) { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (__) {} a.remove(); } toast(msg || 'نُسخ'); };
+const regCount = L => L.filter(s => s.tg).length;
+const idsLine = L => `لهم معرّفات ${regCount(L)} من ${L.length}`;
 const S = id => DB.students.find(s => s.id === id);
 const F = id => DB.fields.find(f => f.id === id);
 const G = id => DB.groups.find(g => g.id === id);
@@ -471,6 +483,7 @@ function vHome() {
   const done = L.filter(s => metIn(s, ws, we)).length, goal = Math.min(GOAL(), L.length);
   const nn = DB.notifs.filter(n => !(n.read || []).includes(DB.me.id));
   let h = navbar('اليوم', { sub: `${fd(now())}${DB.sem ? ' · ' + esc(DB.sem) : ''}`, lead: bellBtn() }) + '<div class="body">';
+  if (L.length && regCount(L) < L.length) h += `<div class="task"><div class="k">مهمتك الأولى: معرّفات طلابك</div><p>أدخلت معرّفات ${regCount(L)} من ${L.length} من طلابك.</p><div class="meter"><i style="width:${Math.round(100 * regCount(L) / L.length)}%"></i></div><button class="go" data-a="ids">أدخل المعرّفات</button></div>`;
   if (nn.length) h += sec('', nn.slice(-1).map(n => row({ icon: 'bell', ic: 'p', t: esc(n.text), s: `من ${esc(n.by)} · ${fd(n.at)}`, act: 'notifs' })));
   for (const s of today) h += `<div class="hero"><div class="k">لقاء اليوم</div><h2>${esc(s.name)}</h2><div class="t">${ft(s.next)}</div><button class="go" data-a="start" data-s="${s.id}">ابدأ اللقاء</button></div>`;
   if (L.length) h += `<section class="sec"><div class="hd">هذا الأسبوع</div><div class="grp"><div class="row ni goal"><span class="tx"><b>تواصلت مع ${done} من ${L.length} طلاب</b><small>${done >= goal ? 'أتممت هدف الأسبوع، بارك الله فيك.' : `بقي ${goal - done} لتصل إلى هدف الأسبوع: ${goal} طلاب.`}</small></span></div><div class="meter"><i style="width:${Math.round(100 * Math.min(done, goal) / Math.max(goal, 1))}%"></i></div></div></section>`;
@@ -500,7 +513,7 @@ function vBoard() {
   let h = navbar('اللوحة', { sub: `${DB.sem ? esc(DB.sem) + ' · ' : ''}الأسبوع من ${fd(ws)}` }) + '<div class="body">';
   h += `<div class="tiles"><div class="tile"><b>${all.length}</b><span>طالبًا</span></div><div class="tile ok"><b>${met}</b><span>تواصلوا هذا الأسبوع</span></div><div class="tile"><b>${meetsW}</b><span>لقاءً هذا الأسبوع</span></div><div class="tile bad"><b>${late}</b><span>متأخرًا أكثر من ${LATE()} يومًا</span></div></div>`;
   h += sec('طلبات الدخول', pend.map(u => row({ icon: 'user', ic: 'o', t: esc(u.name) + (u.tg ? ` <span class="tgu">@${esc(u.tg)}</span>` : ''), s: DB.groups.some(g => g.mentor === u.id) ? `مسجّل في القائمة: ${esc(DB.groups.filter(g => g.mentor === u.id).map(g => g.name).join('، '))}` : 'غير مسجّل في قائمة المربين', act: 'approve', data: `data-u="${u.id}"` })), { hc: 'rd' });
-  const gsub = (g, st) => { const m = U(g.mentor); return `${m ? esc(m.name) : 'بلا مربٍّ'} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع${st.plan ? ` · ${st.plan} مواعيد قادمة` : ''}${st.late ? ` · ${st.late} متأخرون` : ''}`; };
+  const gsub = (g, st) => { const m = U(g.mentor); return `${m ? esc(m.name) : 'بلا مربٍّ'} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع${st.plan ? ` · ${st.plan} مواعيد قادمة` : ''}${st.late ? ` · ${st.late} متأخرون` : ''} · ${idsLine(st.L)}`; };
   const hfoot = `منتظمة: تواصل المربي مع ثلاثة أرباع طلابه فأكثر خلال ${LATE()} يومًا. تحتاج متابعة: من الخُمسين إلى ثلاثة الأرباع. مقصّرة: أقل من ذلك.`;
   if (desk && DB.groups.length) h += `<section class="sec"><div class="hd">المجموعات</div><div class="gcards">${DB.groups.map(g => { const st = groupStats(g); return `<div class="gcard"><button class="gh" data-a="grp" data-g="${g.id}"><span class="tx"><b>${esc(g.name)} <span class="chip ${st.health[1]}">${st.health[0]}</span></b><small>${gsub(g, st)}</small></span>${ic('chev', 'chev')}</button>${st.L.length ? wkTable(st.L) : '<div class="empty">لا طلاب في هذه المجموعة.</div>'}</div>`; }).join('')}</div><div class="ft">${hfoot}</div></section>`;
   else h += sec('المجموعات', DB.groups.map(g => { const st = groupStats(g), m = U(g.mentor); return row({ t: `${esc(g.name)} <span class="chip ${st.health[1]}">${st.health[0]}</span>`, s: `${m ? esc(m.name) : 'بلا مربٍّ'} · تواصل مع ${st.met} من ${st.L.length} هذا الأسبوع${st.plan ? ` · ${st.plan} مواعيد قادمة` : ''}${st.late ? ` · ${st.late} متأخرون` : ''}`, act: 'grp', data: `data-g="${g.id}"` }); }), { f: `منتظمة: تواصل المربي مع ثلاثة أرباع طلابه فأكثر خلال ${LATE()} يومًا. تحتاج متابعة: من الخُمسين إلى ثلاثة الأرباع. مقصّرة: أقل من ذلك.` });
@@ -585,14 +598,13 @@ function vMore() {
   const mode = document.documentElement.dataset.mode || 'auto', me = DB.me, adm = isAdmin();
   let h = navbar(adm ? 'الإدارة' : 'المزيد', { lead: bellBtn() }) + `<div class="body">${sec('', [row({ av: `<span class="av" style="width:56px;height:56px;font-size:22px">${esc((me.name || '؟').replace(/^أ\.\s*/, '')[0])}</span>`, t: esc(me.name), s: adm ? 'مسؤول المسار' : `مربي ${esc(DB.groups.map(g => g.name).join('، ') || '، ولم تُسند إليه مجموعة بعد')}`, act: 'meedit' })])}`;
   if (adm) {
-    const unreg = DB.students.length - regCount(DB.students);
-    h += sec('البيانات', [row({ icon: 'users', t: 'المجموعات والمربون', s: `${DB.groups.length} مجموعات · ${DB.users.filter(u => u.role === 'mentor').length} مربين مفعّلين`, act: 'groups' }), row({ icon: 'user', ic: 'o', t: 'الطلاب', s: `${DB.students.length} طلاب · ${unreg} لم يسجّلوا حسابهم بعد`, act: 'stmgr' }), row({ icon: 'list', t: 'خانات اللقاء وخياراتها', s: `${DB.fields.length} خانة في ${DB.cats.length} مجموعات`, act: 'fieldsadm' }), row({ icon: 'cal', ic: 'g', t: 'الفصل الحالي', v: esc(DB.sem || 'لم يُحدد'), act: 'semedit' })]);
+    h += sec('البيانات', [row({ icon: 'users', t: 'المجموعات والمربون', s: `${DB.groups.length} مجموعات · ${DB.users.filter(u => u.role === 'mentor').length} مربين مفعّلين`, act: 'groups' }), row({ icon: 'user', ic: 'o', t: 'الطلاب', s: `${DB.students.length} طلاب · ${idsLine(DB.students)}`, act: 'stmgr' }), row({ icon: 'send', ic: 'p', t: 'معرّفات الطلاب', v: `${regCount(DB.students)}/${DB.students.length}`, act: 'ids' }), row({ icon: 'list', t: 'خانات اللقاء وخياراتها', s: `${DB.fields.length} خانة في ${DB.cats.length} مجموعات`, act: 'fieldsadm' }), row({ icon: 'cal', ic: 'g', t: 'الفصل الحالي', v: esc(DB.sem || 'لم يُحدد'), act: 'semedit' })]);
     h += sec('البوت', [row({ icon: 'send', ic: 'p', t: 'البوت: النصوص والإعدادات', act: 'bot' }), row({ icon: 'bell', ic: 'p', t: 'أرسل تنبيهًا للمربين', act: 'notifnew' })]);
     h += sec('', [row({ icon: 'sheet', ic: 'g', t: 'تصدير كل البيانات إلى جدول جوجل', act: 'export' }), row({ icon: 'upload', ic: 'g', t: 'استيراد جماعي من ملف التسجيل', act: 'import' })]);
     h += sec('', [row({ icon: 'book', ic: 'g', t: 'دليل المربي', act: 'guide' }), row({ icon: 'play', ic: 'g', t: 'الجولة التعريفية', act: 'tour' })]);
   } else {
     h += sec('تذكيرات تيليجرام', [['day', 'قبل اللقاء بيوم'], ['morning', 'صباح يوم اللقاء'], ['hour', 'قبل اللقاء بساعة']].map(([k, t]) => `<label class="row ni"><span class="tx"><b>${t}</b></span><input type="checkbox" class="msw" data-r="${k}" ${(me.remind || {})[k] !== false ? 'checked' : ''}></label>`), { f: `وتصلك كل أسبوع قائمة بالطلاب الذين يحتاجون تواصلًا هذا الأسبوع، وتنبيه خاص بكل طالب مضى على آخر تواصل معه أكثر من ${LATE()} يومًا.` });
-    h += sec('', [row({ icon: 'bell', ic: 'p', t: 'التنبيهات', v: unread() ? `${unread()} جديدة` : '', act: 'notifs' })]);
+    h += sec('', [row({ icon: 'send', ic: 'p', t: 'معرّفات طلابي في تيليجرام', v: `${regCount(mine())}/${mine().length}`, act: 'ids' }), row({ icon: 'bell', ic: 'p', t: 'التنبيهات', v: unread() ? `${unread()} جديدة` : '', act: 'notifs' })]);
     h += sec('', [row({ icon: 'book', ic: 'g', t: 'دليل المربي', act: 'guide' }), row({ icon: 'play', ic: 'g', t: 'الجولة التعريفية', act: 'tour' })]);
   }
   h += `<section class="sec"><div class="hd">المظهر</div><div class="seg"><button class="${mode === 'light' ? 'on' : ''}" data-a="mode" data-m="light">نهاري</button><button class="${mode === 'dark' ? 'on' : ''}" data-a="mode" data-m="dark">ليلي</button><button class="${mode === 'auto' ? 'on' : ''}" data-a="mode" data-m="auto">حسب الجهاز</button></div></section>`;
@@ -679,14 +691,13 @@ function endMeet() {
 /* ---------- إدارة: المجموعات والمربون ---------- */
 const roleText = u => !u ? '' : u.role === 'mentor' ? 'حسابه مفعّل' : u.role === 'pending' ? 'ينتظر موافقتك' : u.role === 'admin' ? 'مسؤول' : 'لم يدخل البوت بعد';
 function groupsSheet() {
-  resheet('المجموعات والمربون', sec('', DB.groups.map(g => { const m = U(g.mentor), L = DB.students.filter(s => s.group === g.id); return row({ t: esc(g.name), s: `${m ? `${esc(m.name)}${m.tg ? ' <span class="tgu">@' + esc(m.tg) + '</span>' : ''} · ${roleText(m)}` : 'بلا مربٍّ'}<br>سجّل ${regCount(L)} من ${L.length} طلاب`, act: 'gedit', data: `data-g="${g.id}"`, tail: g.join ? `<span class="pillb" data-a="copyjoin" data-g="${g.id}" role="button">نسخ الرابط</span>` : '' }); }).concat([row({ icon: 'plus', t: 'إضافة مجموعة', cls: 'act', act: 'gedit', nochev: 1 })])) +
+  resheet('المجموعات والمربون', sec('', DB.groups.map(g => { const m = U(g.mentor), L = DB.students.filter(s => s.group === g.id); return row({ t: esc(g.name), s: `${m ? `${esc(m.name)}${m.tg ? ' <span class="tgu">@' + esc(m.tg) + '</span>' : ''} · ${roleText(m)}` : 'بلا مربٍّ'}<br>${idsLine(L)}`, act: 'gedit', data: `data-g="${g.id}"` }); }).concat([row({ icon: 'plus', t: 'إضافة مجموعة', cls: 'act', act: 'gedit', nochev: 1 })])) +
     sec('المسؤولون', DB.users.filter(u => u.role === 'admin').map(u => row({ t: esc(u.name), s: u.tg ? '@' + esc(u.tg) : '' }))), { cancel: 'إغلاق' });
 }
 function groupEdit(g) {
-  const isNew = !g; g = g || { id: uid('g'), name: '', mentor: null }; const m = U(g.mentor) || null, L = DB.students.filter(s => s.group === g.id);
+  const isNew = !g; g = g || { id: uid('g'), name: '', mentor: null }; const m = U(g.mentor) || null;
   sheet(isNew ? 'مجموعة جديدة' : g.name, sec('', [field('اسم المجموعة', inp('gn', g.name))]) +
     sec('المربي', [field('الاسم', inp('mn', m ? m.name : '')), field('تيليجرام', inp('mtg', m ? m.tg : '', 'text', 'dir="ltr" placeholder="username" autocapitalize="off"'))].concat(m ? [row({ t: 'حالة الحساب', v: roleText(m) })] : []), { f: 'يدخل المربي بإرسال /start إلى البوت من حسابه، فيصلك طلبه للموافقة.' }) +
-    (!isNew && g.join ? sec('رابط تسجيل الطلاب', [`<div class="row ni joinr"><span class="tx"><small class="lnk" dir="ltr">${esc(g.join)}</small><b>سجّل ${regCount(L)} من ${L.length} طلاب</b></span><button class="pillb" data-a="copyjoin" data-g="${g.id}">نسخ الرابط</button></div>`]) : '') +
     (m && m.role === 'pending' ? sec('', [row({ t: 'وافق على دخوله', cls: 'act', act: 'uok', nochev: 1, data: `data-u="${m.id}"` })]) : '') +
     (m ? sec('', [row({ t: 'اجعله مسؤولًا', act: 'uadm', nochev: 1, data: `data-u="${m.id}"` }), row({ t: 'إيقاف حساب المربي', cls: 'dng', act: 'udel', nochev: 1, data: `data-u="${m.id}"` })]) : '') +
     (isNew ? '' : sec('', [row({ t: 'حذف المجموعة', cls: 'dng', act: 'gdel', nochev: 1, data: `data-g="${g.id}"` })])),
@@ -707,6 +718,39 @@ function importSheet(kind = 'roster') {
     sec('كل سطر: اسم المجموعة، ثم اسم المربي، ثم معرّفه في تيليجرام', [`<textarea class="ta lg" id="imp" dir="auto" placeholder="${esc('المجموعة 1  محمد أحمد  @mohammad')}" aria-label="القائمة"></textarea>`], { f: 'انسخ الأعمدة الثلاثة من جدول جوجل أو إكسل والصقها هنا مباشرة. ومن يتكرر اسمه أو معرّفه تُحدَّث بياناته ولا يُضاف مرة ثانية.' }),
     { doneT: 'رفع', done: () => { const rows = $('#imp').value.split(/\r?\n/).map(l => l.split(/\t|\||,|،/).map(x => x.trim())).filter(r => r.join('')); if (!rows.length) { toast('الصق القائمة أولًا'); return false; } (async () => { try { const r = await save('importRows', 'mentors', rows); await reload(); toast(`أُضيف ${r.added}، وحُدِّث ${r.updated}${r.skipped.length ? `، وتُركت أسطر ناقصة: ${r.skipped.join('، ')}` : ''}`); } catch (_) {} })(); } });
 }
+/* ---------- معرّفات الطلاب في تيليجرام ---------- */
+const IDS = { g: null, draft: {}, bad: new Set() };
+const TGBAD = 'المعرّف غير صحيح: يبدأ بحرف، ومن 4 إلى 32 حرفًا أو رقمًا أو شرطة سفلية.';
+function idsScope() {
+  if (!isAdmin()) return { tabs: null, L: mine() };
+  if (!G(IDS.g)) IDS.g = (DB.groups[0] || {}).id || null;
+  return { tabs: DB.groups.map(g => [g.id, g.name]), L: DB.students.filter(s => s.group === IDS.g) };
+}
+const idsCount = L => L.filter(s => !IDS.bad.has(s.id) && (IDS.draft[s.id] !== undefined ? IDS.draft[s.id] : s.tg || '').trim()).length;
+const idsCounter = L => `أُدخل ${idsCount(L)} من ${L.length}`;
+function idsSheet(g) {
+  if (g) IDS.g = g;
+  const { tabs, L } = idsScope();
+  const rows = L.slice().sort((a, b) => (!!a.tg - !!b.tg) || a.name.localeCompare(b.name, 'ar'));
+  const items = rows.map(s => { const bad = IDS.bad.has(s.id), v = IDS.draft[s.id] !== undefined ? IDS.draft[s.id] : s.tg || '', c = (s.info || {}).country;
+    return `<div class="row ni idr ${bad ? 'bad' : ''}"><span class="tx"><b>${esc(s.name)}</b>${c ? `<small>${esc(c)}</small>` : ''}</span><input class="fi tgi" data-ids="${s.id}" dir="ltr" placeholder="username" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="معرّف ${esc(s.name)}" value="${esc(v)}">${bad ? `<small class="ierr">${TGBAD}</small>` : ''}</div>`; });
+  resheet('معرّفات الطلاب', (tabs && tabs.length ? `<div class="seg scroll">${tabs.map(t => `<button class="${IDS.g === t[0] ? 'on' : ''}" data-a="idsg" data-g="${t[0]}">${esc(t[1])} <span class="mut">${DB.students.filter(s => s.group === t[0]).length}</span></button>`).join('')}</div>` : '') +
+    `<div class="idsc" id="idsc">${idsCounter(L)}</div>` + (items.length ? `<section class="sec"><div class="grp">${items.join('')}</div></section>` : '<div class="empty">لا يوجد طلاب في هذه المجموعة بعد.</div>'),
+    { doneT: 'حفظ', done: () => {
+      const map = {}, sent = [];
+      for (const id of Object.keys(IDS.draft)) { const s = S(id); if (s && IDS.draft[id].trim() !== (s.tg || '')) { map[id] = IDS.draft[id].trim(); sent.push(s); } }
+      if (!sent.length) { toast('لم يتغيّر شيء'); return false; }
+      (async () => { try {
+        const r = await save('saveTgs', map);
+        const badN = new Set(r.bad || []);
+        IDS.bad = new Set(sent.filter(s => badN.has(s.name)).map(s => s.id));
+        IDS.draft = Object.fromEntries(Object.entries(IDS.draft).filter(([id]) => IDS.bad.has(id)));
+        await reload();
+        if (r.saved) toast(`حُفظت ${r.saved} معرّفات`); else if (IDS.bad.size) toast('لم يُحفظ شيء، راجع الأسطر المعلَّمة');
+        if (IDS.bad.size) idsSheet(); else closeSheet();
+      } catch (_) {} })();
+      return false; } });
+}
 /* ---------- إدارة: الطلاب ---------- */
 let SM = { g: null, sel: false, picked: new Set() };
 function stmgrSheet() {
@@ -717,12 +761,12 @@ function stmgrSheet() {
   SM.picked = new Set([...SM.picked].filter(id => L.some(s => s.id === id)));
   const tabs = DB.groups.map(g => [g.id, g.name]).concat(none.length || SM.g === '__none' ? [['__none', 'بلا مجموعة']] : []);
   const g = G(SM.g), n = SM.picked.size;
-  const items = L.map(s => { const reg = !!(s.tgId || s.tg), chp = `<span class="chip ${reg ? 'c1' : ''}">${reg ? 'مسجّل' : 'لم يسجّل'}</span>`;
+  const items = L.map(s => { const reg = !!s.tg, chp = `<span class="chip ${reg ? 'c1' : ''}">${reg ? 'له معرّف' : 'بلا معرّف'}</span>`;
     return SM.sel ? `<label class="row opt"><span class="tx"><b>${esc(s.name)}</b></span>${chp}<input type="checkbox" data-sm="${s.id}" ${SM.picked.has(s.id) ? 'checked' : ''}></label>` : row({ av: avatar(s), t: esc(s.name), s: s.tg ? `<span class="tgu">@${esc(s.tg)}</span>` : '', v: chp, act: 'smopen', data: `data-s="${s.id}"` }); });
   resheet('الطلاب', `<div class="seg scroll">${tabs.map(t => `<button class="${SM.g === t[0] ? 'on' : ''}" data-a="smg" data-g="${t[0]}">${esc(t[1])} <span class="mut">${t[0] === '__none' ? none.length : DB.students.filter(s => s.group === t[0]).length}</span></button>`).join('')}</div>` +
     sec('', [row({ icon: 'plus', t: 'إضافة طالب', cls: 'act', act: 'smadd', nochev: 1 })].concat(L.length ? [row({ icon: 'list', ic: 'g', t: SM.sel ? 'إنهاء التحديد' : 'تحديد عدة طلاب', act: 'smsel', nochev: 1 })] : [])) +
     (SM.sel ? sec('', [row({ t: n === L.length ? 'إلغاء تحديد الكل' : 'تحديد الكل', act: 'small', nochev: 1 }), row({ t: n ? `نقل ${n} إلى مجموعة…` : 'نقل إلى مجموعة…', cls: 'act', act: 'smmove', nochev: 1 }), row({ t: n ? `حذف ${n} من الطلاب` : 'حذف الطلاب المحددين', cls: 'dng', act: 'smdel', nochev: 1 })]) : '') +
-    sec(g ? `${esc(g.name)}: سجّل ${regCount(L)} من ${L.length}` : `بلا مجموعة: ${L.length}`, items.length ? items : [], { f: '' }) + (L.length ? '' : '<div class="empty">لا يوجد طلاب في هذه المجموعة بعد.</div>'), { cancel: 'إغلاق' });
+    sec(g ? `${esc(g.name)}: ${idsLine(L)}` : `بلا مجموعة: ${L.length}`, items.length ? items : [], { f: '' }) + (L.length ? '' : '<div class="empty">لا يوجد طلاب في هذه المجموعة بعد.</div>'), { cancel: 'إغلاق' });
 }
 /* ---------- إدارة: نصوص البوت وإعداداته ---------- */
 function botSheet() {
@@ -820,6 +864,7 @@ function tourEnd() {
   const o = $('#tour'); if (o) o.classList.remove('on'); document.body.style.overflow = ''; TR = null;
   if (!DB.me.tour) { DB.me.tour = true; } save('saveMe', { tour: true }).catch(() => {});
   tab = isAdmin() ? 'board' : 'home'; stu = null; render(); scrollTo(0, 0);
+  if (window.MUAYSHA_DO === 'ids') { window.MUAYSHA_DO = ''; setTimeout(idsSheet, 400); }
 }
 addEventListener('resize', () => { if (TR) tourPlace(); });
 
@@ -880,7 +925,8 @@ document.addEventListener('click', e => {
     case 'smopen': if (s) studentSheet(s, { back: 1 }); break;
     case 'smmove': { if (!SM.picked.size) { toast('حدّد طالبًا واحدًا على الأقل'); break; } const ids = [...SM.picked]; actions(`نقل ${ids.length} من الطلاب إلى`, DB.groups.map(g => g.name), i => { const g = DB.groups[i]; (async () => { try { await Promise.all(ids.map(id => { const x = S(id); x.group = g.id; return save('saveStudent', x); })); await reload(); SM.picked = new Set(); SM.sel = false; SM.g = g.id; toast(`نُقل ${ids.length} إلى ${g.name}`); stmgrSheet(); } catch (_) { await reload(); stmgrSheet(); } })(); }); break; }
     case 'smdel': { if (!SM.picked.size) { toast('حدّد طالبًا واحدًا على الأقل'); break; } const ids = [...SM.picked]; confirmDel(`حذف ${ids.length} من الطلاب وكل ما سُجِّل عنهم؟ لا يمكن التراجع عن الحذف.`, 'حذف', () => { (async () => { try { await Promise.all(ids.map(id => save('delStudent', id))); } catch (_) {} await reload(); SM.picked = new Set(); SM.sel = false; toast('حُذف الطلاب المحددون'); stmgrSheet(); })(); }); break; }
-    case 'copyjoin': { e.stopPropagation(); const g = G(b.dataset.g); if (g && g.join) copyText(g.join, 'نُسخ رابط تسجيل الطلاب'); break; }
+    case 'ids': IDS.draft = {}; IDS.bad = new Set(); idsSheet(); break;
+    case 'idsg': IDS.g = b.dataset.g; idsSheet(); break;
     case 'btreset': { const t = DB.bot.texts.find(x => x.k === b.dataset.k), ta = document.querySelector(`[data-bt="${b.dataset.k}"]`); if (t && ta) { ta.value = t.d; toast('استُرجع النص الأصلي، واضغط حفظ ليُعتمد'); } break; }
     case 'bttest': { const r = botCollect(); if (!r) break; (async () => { try { await save('saveBot', r.texts, r.cfg); DB.bot.texts.forEach(t => t.v = r.texts[t.k]); DB.bot.cfg = r.cfg; DB.cfg = r.cfg; await save('testBot', b.dataset.k); toast('أُرسلت التجربة إليك في تيليجرام'); } catch (_) {} })(); break; }
     case 'impk': importSheet(b.dataset.k); break;
@@ -908,6 +954,7 @@ document.addEventListener('click', e => {
     case 'mnoNext': M.next = null; closeSheet(); drawMeet(); break;
   }
 });
+document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.ids) { IDS.draft[t.dataset.ids] = t.value; IDS.bad.delete(t.dataset.ids); const r = t.closest('.idr'); if (r) { r.classList.remove('bad'); const e2 = r.querySelector('.ierr'); if (e2) e2.remove(); } const c = $('#idsc'); if (c) c.textContent = idsCounter(idsScope().L); } });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.sp && FD) { const L = t.dataset.sp === 'm' ? FD.scope.ml : FD.scope.sl; const v = t.value; if (t.checked) { if (!L.includes(v)) L.push(v); } else L.splice(L.indexOf(v), 1); return; }
@@ -935,6 +982,7 @@ async function boot() {
   catch (e) { $('#tabs').style.display = 'none'; $('#app').innerHTML = `<div class="body" style="padding-top:22vh;text-align:center"><h2>تعذّر الدخول</h2><p class="mut">${esc(e.message)}</p></div>`; return; }
   tab = isAdmin() ? 'board' : 'home'; render();
   if (DB.me.role === 'mentor' && !DB.me.tour) setTimeout(tourStart, 500);
+  else if (window.MUAYSHA_DO === 'ids') { window.MUAYSHA_DO = ''; setTimeout(idsSheet, 300); }
 }
 boot();
 }

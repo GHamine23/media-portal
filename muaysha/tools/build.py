@@ -12,5 +12,5 @@ for w, f in [('400', 'hc-400'), ('500', 'hc-500'), ('700', 'hc-700'), ('900', 'h
 js = (W / 'app.js').read_text()
 assert '<?' not in js and '<?' not in css, 'قالب Apps Script لا يقبل هذه العلامة'
 html = (W / 'shell.html').read_text().replace('/*CSS*/', css).replace('/*JS*/', js)
-(R / 'muaysha' / 'server' / 'index.html').write_text(html.replace('/*KEY*/', '<?= K ?>'))
+(R / 'muaysha' / 'server' / 'index.html').write_text(html.replace('/*KEY*/', '<?= K ?>').replace('/*DO*/', '<?= D ?>'))
 print('built server/index.html', len(html) // 1024, 'KB')

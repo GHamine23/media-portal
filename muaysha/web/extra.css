@@ -69,8 +69,6 @@ a.row{text-decoration:none;color:var(--ac)}
 .lk{border:0;background:none;color:var(--l2);font-size:14px;text-decoration:underline;min-height:32px;padding:0}
 .fi.num{flex:none;width:76px;text-align:center}
 .fi.num.w{width:9em;text-align:start}
-.joinr .lnk{direction:ltr;text-align:left;font-size:13px;word-break:break-all;color:var(--l2)}
-.joinr{gap:12px}
 .gcards{display:flex;flex-direction:column;gap:14px}
 .two{display:flex;flex-direction:column;gap:24px}
 .gcard{background:var(--card);border-radius:14px;overflow:hidden}
@@ -136,3 +134,17 @@ a.row{text-decoration:none;color:var(--ac)}
 .tb{flex:1;min-height:46px;border:0;border-radius:12px;background:var(--acT);color:var(--acInk);font:inherit;font-size:16px;font-weight:700}
 .tb.p{background:var(--ac);color:#fff;flex:1.4}
 .tskip{display:block;margin:6px auto 0;border:0;background:none;color:var(--l2);font:inherit;font-size:14px;min-height:40px;padding:0 12px;text-decoration:underline}
+
+/* ---------- معرّفات الطلاب ---------- */
+.task{background:var(--card);border:1.5px solid var(--ac);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.task .k{font-size:19px;font-weight:800;color:var(--acInk)}
+.task p{margin:0;font-size:16px;line-height:1.6}
+.task .go{border:0;border-radius:12px;background:var(--ac);color:#fff;font-weight:700;font-size:17px;min-height:46px}
+.meter{height:8px;border-radius:99px;background:var(--acT);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ac);border-radius:99px}
+.idsc{padding:4px 16px 10px;font-weight:700;color:var(--acInk);font-size:16px}
+.idr{gap:6px 12px;flex-wrap:wrap}
+.idr .tx{flex:1;min-width:0}
+.ierr{flex-basis:100%;color:var(--rd);font-size:14px;line-height:1.6}
+.idr .fi.tgi{flex:none;width:min(46%,12em);direction:ltr;text-align:left}
+.idr.bad .fi.tgi{outline:2px solid var(--rd);background:var(--rdT)}

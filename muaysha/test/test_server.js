@@ -6,7 +6,7 @@ const RealDate = Date; class FakeDate extends RealDate { constructor(...a) { if 
 const fmt = (d, tz, f) => { const x = new RealDate(+d + 3 * 3600e3); const p = n => String(n).padStart(2, '0'); const u = x.getUTCDay() || 7; return f.replace('yyyy', x.getUTCFullYear()).replace('MM', p(x.getUTCMonth() + 1)).replace('dd', p(x.getUTCDate())).replace('HH', p(x.getUTCHours())).replace('mm', p(x.getUTCMinutes())).replace(/\bu\b/, u); };
 const ctx = {
   Date: FakeDate, JSON, Math, decodeURIComponent, String, Number, Object, Error, Array, encodeURIComponent,
-  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
   Utilities: { newBlob: s => ({ getBytes: () => signed(Buffer.from(s, 'utf8')) }), computeHmacSha256Signature: (v, k) => signed(crypto.createHmac('sha256', unsigned(k)).update(unsigned(v)).digest()), formatDate: fmt, getUuid: () => crypto.randomUUID() },
   DriveApp: { createFile: (n, c) => { content = c; return { getId: () => 'F', getUrl: () => 'u' }; }, getFileById: () => ({ getBlob: () => ({ getDataAsString: () => content }), setContent: c => { content = c; }, getParents: () => ({ next: () => ({}) }), moveTo() {} }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
@@ -71,19 +71,12 @@ t('help on free text', sent.some(s => s[1].chat_id === 5 && /المساعدة/.t
 const r = call(9, 'importRows', 'roster', [['A@x.com', 'طالب جديد', 'ذكر', 'مصر', '', '01/01/2004', 'طليعة الإحياء'], ['', '', '', '', '', '', '']]).result;
 t('roster import', r.added === 1 && JSON.parse(content).students.find(s => s.name === 'طالب جديد').info.email === 'a@x.com');
 t('roster reimport updates', call(9, 'importRows', 'roster', [['a@x.com', 'طالب جديد', 'ذكر', 'تركيا', '', '', 'طليعة الإحياء']]).result.updated === 1);
-const g1 = JSON.parse(content).groups[0];
-const jb = call(9, 'boot').result.groups[0].join;
-t('join link in boot', /start=j/.test(jb || '') || jb === '');
-const code = ctx.joinCode_(g1.id);
-sent.length = 0; UPD.push({ update_id: 5000, message: { chat: { id: 77, type: 'private' }, from: { id: 77, first_name: 'ط', username: 'stud77' }, text: '/start j' + g1.id + '_' + code } }); ctx.tick();
-const intro = sent.find(s => s[1].chat_id === 77 && s[1].reply_markup && s[1].reply_markup.inline_keyboard);
-t('join shows names', !!intro);
-const pick = intro[1].reply_markup.inline_keyboard[0][0].callback_data;
-UPD.push({ update_id: 5001, callback_query: { id: 'q', from: { id: 77, username: 'stud77' }, data: pick, message: { chat: { id: 77 }, message_id: 3 } } }); ctx.tick();
-const reg = JSON.parse(content).students.find(s => s.tgId === 77);
-t('student registered', reg && reg.tg === 'stud77');
-t('student not a pending mentor', !JSON.parse(content).users.some(u => u.tgId === 77));
-t('bad join code rejected', (() => { sent.length = 0; UPD.push({ update_id: 5002, message: { chat: { id: 78, type: 'private' }, from: { id: 78, first_name: 'x' }, text: '/start j' + g1.id + '_0000000000' } }); ctx.tick(); return sent.some(s => s[1].chat_id === 78 && /غير صالح/.test(s[1].text)); })());
+t('ids button shows missing', (() => { sent.length = 0; msg(5, '👥 معرّفات طلابي'); ctx.tick(); return sent.some(s => s[1].chat_id === 5 && /معرّف/.test(s[1].text || '')); })());
+const myS = call(5, 'boot').result.students;
+const r2 = call(5, 'saveTgs', { [myS[0].id]: '@good_user', [myS[1].id]: 'bad user!' }).result;
+t('saveTgs validates', r2.saved === 1 && r2.bad.length === 1);
+const other = JSON.parse(content).students.find(s => !myS.some(x => x.id === s.id));
+t('saveTgs blocks other group', call(5, 'saveTgs', { [other.id]: 'hack_er' }).result.saved === 0);
 t('saveBot admin', call(9, 'saveBot', { late: 'نص *جديد* {الطالب}' }, { lateDays: 10 }).result === true && JSON.parse(content).cfg.lateDays === 10);
 t('mentor cannot saveBot', !!call(5, 'saveBot', {}, {}).error);
 t('button text works', (() => { sent.length = 0; msg(5, '📊 حصيلة الأسبوع'); ctx.tick(); return sent.some(s => s[1].chat_id === 5 && /حصيلة الأسبوع/.test(s[1].text) && s[1].parse_mode === 'HTML'); })());
@@ -96,4 +89,10 @@ sent.length = 0; const hu = { update_id: 9e6, message: { chat: { id: 5, type: 'p
 ctx.doPost({ postData: { contents: JSON.stringify(hu) } }); ctx.doPost({ postData: { contents: JSON.stringify(hu) } });
 t('webhook handles once', sent.filter(s => s[1].chat_id === 5 && /حصيلة/.test(s[1].text || '')).length === 1);
 sent.length = 0; ctx.tick(); t('tick skips getUpdates in webhook mode', !sent.some(s => s[0] === 'getUpdates'));
+props.WEBHOOK = '0';
+sent.length = 0; msg(9, '📣 رسالة للمربين'); ctx.tick(); msg(9, 'اجتماع المربين الخميس'); ctx.tick();
+const prev = sent.find(s => s[1].chat_id === 9 && /معاينة/.test(s[1].text || ''));
+t('broadcast preview', !!prev);
+sent.length = 0; UPD.push({ update_id: 9e6 + 50, callback_query: { id: 'b', from: { id: 9 }, data: 'bc:all', message: { chat: { id: 9 }, message_id: 7 } } }); ctx.tick();
+t('broadcast sent to mentor', sent.some(s => s[1].chat_id === 5 && /اجتماع المربين/.test(s[1].text || '')));
 console.log(`${ok} نجح، ${bad} فشل`); process.exit(bad ? 1 : 0);

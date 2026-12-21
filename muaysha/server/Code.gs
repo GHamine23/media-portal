@@ -86,6 +86,7 @@ function ensureAdmin_(db, tgId, name, tg) {
 function doGet(e) {
   var t = HtmlService.createTemplateFromFile('index');
   t.K = (e && e.parameter && e.parameter.k) || '';
+  t.D = String((e && e.parameter && e.parameter['do']) || '').replace(/[^a-z]/g, '');
   return t.evaluate().setTitle('المعايشة التربوية').addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 /** تستدعيها الواجهة: api(المفتاح، اسم الدالة، الوسائط بصيغة JSON) */
@@ -125,7 +126,7 @@ var API = {
   boot: function (db, me) {
     var adm = isAdmin_(me), gs = myGroups_(db, me);
     return { me: pubUser_(me, true), sem: db.sem, bot: adm ? { texts: Object.keys(TEXTS).map(function (k) { return { k: k, t: TEXTS[k].t, d: TEXTS[k].v, v: db.texts && db.texts[k] != null ? db.texts[k] : TEXTS[k].v }; }), cfg: cfg_(db) } : null, cfg: cfg_(db), cats: db.cats, fields: db.fields, v: VERSION,
-      groups: db.groups.filter(function (g) { return adm || gs.indexOf(g.id) >= 0; }).map(function (g) { var c = JSON.parse(JSON.stringify(g)); c.join = joinUrl_(g.id); return c; }),
+      groups: db.groups.filter(function (g) { return adm || gs.indexOf(g.id) >= 0; }),
       users: db.users.map(function (u) { return pubUser_(u, adm || u.id === me.id); }),
       students: db.students.filter(function (s) { return adm || gs.indexOf(s.group) >= 0; }).map(pub_),
       notifs: db.notifs.filter(function (n) { return adm || n.to === 'all' || n.to === me.id; }) };
@@ -164,13 +165,22 @@ var API = {
     return true;
   },
   readNotifs: function (db, me, ids) { db.notifs.forEach(function (n) { if (ids.indexOf(n.id) >= 0) { n.read = n.read || []; if (n.read.indexOf(me.id) < 0) n.read.push(me.id); } }); return true; },
+  saveTgs: function (db, me, map) {
+    var n = 0, bad = [];
+    Object.keys(map || {}).forEach(function (sid) {
+      var s = db.students.filter(function (x) { return x.id === sid; })[0]; if (!s || !canSee_(db, me, s)) return;
+      var v = cleanTg_(map[sid]); if (v && !/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(v)) { bad.push(s.name); return; }
+      if ((s.tg || '') !== v) { s.tg = v; n++; }
+    });
+    return { saved: n, bad: bad };
+  },
   exportSheet: function (db, me) { adm_(me); return exportSheet_(db); },
   saveBot: function (db, me, texts, cfg) { adm_(me); db.texts = {}; Object.keys(TEXTS).forEach(function (k) { if (texts && texts[k] != null && texts[k] !== TEXTS[k].v) db.texts[k] = String(texts[k]); }); db.cfg = {}; Object.keys(CFG).forEach(function (k) { if (cfg && cfg[k] != null) db.cfg[k] = typeof CFG[k] === 'boolean' ? !!cfg[k] : Number(cfg[k]); }); return true; },
   testBot: function (db, me, key) { adm_(me); var v = { 'الاسم': h_(me.name), 'الطالب': '<b>طالب للتجربة</b>', 'المجموعة': 'مجموعة للتجربة', 'الموعد': fmt_(new Date()), 'الأيام': 15, 'الهدف': cfg_(db).weekGoal }; tgSend_(me.tgId, '🧪 تجربة نص: ' + h_(TEXTS[key].t) + '\n\n' + T_(db, key, v)); return true; }
 };
 function setRole_(db, u, role) {
   var was = u.role; u.role = role;
-  if (role === 'mentor' && was !== 'mentor' && u.tgId) { tgSend_(u.tgId, T_(db, 'approved', { 'الاسم': h_(u.name) }), mainKb_(u)); setMenu_(u.tgId); }
+  if (role === 'mentor' && was !== 'mentor' && u.tgId) { tgSend_(u.tgId, T_(db, 'approved', { 'الاسم': h_(u.name) }), mainKb_(u)); setMenu_(u.tgId); if (missingIds_(db, u).length) tgSend_(u.tgId, T_(db, 'firstTask', {}) + '\n\n' + idsText_(db, u), idsKb_(u)); }
   if (role === 'admin' && u.tgId) { adminCmds_(u.tgId); tgSend_(u.tgId, 'أصبحت مسؤولًا في <b>المعايشة التربوية</b>.', mainKb_(u)); setMenu_(u.tgId); }
 }
 
@@ -221,9 +231,7 @@ var TEXTS = {
   remindHour: { t: 'التذكير قبل اللقاء بساعة', v: '⏰ *تذكير*\nبعد أقل من ساعة لقاؤك الفردي مع {الطالب}، {الموعد}.' },
   late: { t: 'التنبيه الشديد عن الطالب المنقطع', v: '🔴 *تنبيه مهم*\nمضى {الأيام} يومًا دون تواصل مع الطالب {الطالب}. تواصل معه في أقرب وقت.' },
   weekly: { t: 'رسالة بداية الأسبوع للمربي (تُضاف بعدها قائمة الطلاب)', v: '🌱 *بداية أسبوع جديد، بارك الله فيك.*\nهدف هذا الأسبوع أن تتواصل مع {الهدف} طلاب، وهؤلاء أحقهم بالتواصل:' },
-  joinIntro: { t: 'رسالة الطالب حين يفتح رابط التسجيل', v: 'السلام عليكم ورحمة الله،\nهذا تسجيلك في *المعايشة التربوية* لمجموعة {المجموعة}، وبه يعرف مربّيك حسابك في تيليجرام ليتواصل معك في لقاءاتكما الفردية.\n\nاضغط على اسمك من القائمة:' },
-  joinDone: { t: 'رسالة الطالب بعد تسجيله', v: '✅ تم تسجيلك باسم {الطالب} في مجموعة {المجموعة}. جزاك الله خيرًا.' },
-  student: { t: 'الرد على الطالب المسجّل إذا راسل البوت', v: 'السلام عليكم يا {الطالب}،\nأنت مسجّل في مجموعة {المجموعة}. هذا البوت يستعمله مربّيك لتنظيم لقاءاته الفردية معك، وسيتواصل معك مربّيك مباشرة.' }
+  firstTask: { t: 'المهمة الأولى للمربي: إدخال معرّفات طلابه', v: '📌 *مهمتك الأولى*\nأدخل معرّف تيليجرام لكل طالب من طلاب مجموعتك، لتصل إليهم بسهولة من التطبيق ومن التذكيرات.' }
 };
 var CFG = { lateDays: 14, weekGoal: 5, weeklyDow: 0, weeklyHour: 9, morningHour: 8, adminReport: true, meetUpdates: true };
 function cfg_(db) { var c = {}; Object.keys(CFG).forEach(function (k) { c[k] = db.cfg && db.cfg[k] != null ? db.cfg[k] : CFG[k]; }); return c; }
@@ -234,10 +242,10 @@ function T_(db, key, vars) {
   Object.keys(vars || {}).forEach(function (k) { t = t.split('{' + k + '}').join(vars[k]); });
   return t;
 }
-var BTN = { browser: '💻 فتح في المتصفح', open: '📱 فتح المعايشة', today: '📅 مواعيد اليوم', week: '📊 حصيلة الأسبوع', link: '🔗 رابط تسجيل طلابي', report: '📊 تقرير المجموعات', links: '🔗 روابط تسجيل الطلاب', help: '❓ المساعدة' };
+var BTN = { bc: '📣 رسالة للمربين', ids: '👥 معرّفات طلابي', browser: '💻 فتح في المتصفح', open: '📱 فتح المعايشة', today: '📅 مواعيد اليوم', week: '📊 حصيلة الأسبوع', link: '🔗 رابط تسجيل طلابي', report: '📊 تقرير المجموعات', links: '🔗 روابط تسجيل الطلاب', help: '❓ المساعدة' };
 function mainKb_(u) {
   var open = [{ text: BTN.open, web_app: { url: linkFor_(u.tgId) } }];
-  var rows = u.role === 'admin' ? [open, [{ text: BTN.report }, { text: BTN.links }], [{ text: BTN.browser }, { text: BTN.help }]] : [open, [{ text: BTN.today }, { text: BTN.week }], [{ text: BTN.link }, { text: BTN.browser }], [{ text: BTN.help }]];
+  var rows = u.role === 'admin' ? [open, [{ text: BTN.report }, { text: BTN.bc }], [{ text: BTN.browser }, { text: BTN.help }]] : [open, [{ text: BTN.today }, { text: BTN.week }], [{ text: BTN.ids }, { text: BTN.browser }], [{ text: BTN.help }]];
   return { keyboard: rows, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'اختر من الأزرار' };
 }
 function tg_(method, payload) {
@@ -268,26 +276,38 @@ function onStart_(db, from) {
   if (admins_().indexOf(from.id) >= 0) { u = u || (uname && db.users.filter(function (x) { return x.tg && x.tg.toLowerCase() === uname.toLowerCase(); })[0]); if (u) { u.tgId = from.id; u.role = 'admin'; } else u = ensureAdmin_(db, from.id, tgName_(from), uname); }
   if (!u && uname) { u = db.users.filter(function (x) { return !x.tgId && x.tg && x.tg.toLowerCase() === uname.toLowerCase(); })[0]; if (u) { u.tgId = from.id; u.role = 'pending'; notifyJoin_(db, u, true); } }
   if (!u) { u = { id: uid_('u'), tgId: from.id, tg: uname, name: tgName_(from), role: 'pending' }; db.users.push(u); notifyJoin_(db, u, false); }
-  if (u.role === 'admin' || u.role === 'mentor') { setMenu_(from.id); if (u.role === 'admin') adminCmds_(from.id); tgSend_(from.id, T_(db, 'welcome', { 'الاسم': h_(u.name) }), mainKb_(u)); }
+  if (u.role === 'admin' || u.role === 'mentor') { setMenu_(from.id); if (u.role === 'admin') adminCmds_(from.id); tgSend_(from.id, T_(db, 'welcome', { 'الاسم': h_(u.name) }), mainKb_(u)); if (u.role === 'mentor' && missingIds_(db, u).length) tgSend_(from.id, T_(db, 'firstTask', {}) + '\n\n' + idsText_(db, u), idsKb_(u)); }
   else tgSend_(from.id, T_(db, 'pending', { 'الاسم': h_(tgName_(from)) }), { remove_keyboard: true });
 }
 /* موجّه رسائل البوت */
 function onMessage_(db, msg) {
   var from = msg.from, text = String(msg.text || '').trim(), cmd = text.split(/[\s@]/)[0].toLowerCase();
   var u = userByTg_(db, from.id);
-  var jm = text.match(/^\/start\s+j(\w+?)_([0-9a-f]{10})$/);
-  if (jm) return studentJoin_(db, from, jm[1], jm[2]);
-  var st = db.students.filter(function (x) { return x.tgId === from.id; })[0];
-  if (!u && st) return tgSend_(from.id, T_(db, 'student', { 'الطالب': h_(st.name), 'المجموعة': h_(groupName_(db, st.group)) }));
   var active = u && (u.role === 'admin' || u.role === 'mentor');
   if (cmd === '/start' || !active) return onStart_(db, from);
   var now = Date.now(), adm = u.role === 'admin', kb = mainKb_(u);
   if (cmd === '/report' || text === BTN.report || (adm && (cmd === '/today' || cmd === '/week' || text === BTN.today || text === BTN.week))) return tgSend_(from.id, adm ? reportText_(db, now) : 'هذا خاص بمسؤول المسار.', kb);
   if (cmd === '/today' || text === BTN.today) return tgSend_(from.id, todayText_(db, u, now), kb);
   if (cmd === '/week' || text === BTN.week) return tgSend_(from.id, weekText_(db, u, now), kb);
+  if (adm && (cmd === '/msg' || text === BTN.bc)) { props_().setProperty('BC_' + from.id, '?'); return tgSend_(from.id, '📣 <b>رسالة للمربين</b>\nاكتب الآن نص الرسالة في رسالة واحدة، ثم تختار لمن ترسلها.', { inline_keyboard: [[{ text: 'إلغاء', callback_data: 'bc:x' }]] }); }
+  if (adm && props_().getProperty('BC_' + from.id) === '?' && text && text.charAt(0) !== '/' && !Object.keys(BTN).some(function (k) { return BTN[k] === text; })) {
+    props_().setProperty('BC_' + from.id, text);
+    var ms = db.users.filter(function (x) { return x.role === 'mentor' && x.tgId; }), rows = [[{ text: '📣 أرسل لكل المربين (' + ms.length + ')', callback_data: 'bc:all' }]];
+    ms.forEach(function (x) { var g = db.groups.filter(function (y) { return y.mentor === x.id; }).map(function (y) { return y.name; }).join('، '); rows.push([{ text: x.name + (g ? ' — ' + g : ''), callback_data: 'bc:' + x.id }]); });
+    rows.push([{ text: 'إلغاء', callback_data: 'bc:x' }]);
+    return tgSend_(from.id, '<b>معاينة الرسالة</b>\n<blockquote>' + h_(text) + '</blockquote>\nلمن ترسلها؟', { inline_keyboard: rows });
+  }
   if (cmd === '/web' || text === BTN.browser) return tgSend_(from.id, '💻 <b>فتح المعايشة في المتصفح</b>\nهذا رابطك الشخصي، افتحه على الحاسوب لتعمل بالشاشة الكبيرة. لا تشاركه مع أحد، فهو يدخلك باسمك.\n\nإن ظهرت لك صفحة خطأ من جوجل فافتحه في نافذة خاصة، فالسبب أن في متصفحك أكثر من حساب جوجل.', { inline_keyboard: [[{ text: '💻 افتح في المتصفح', url: linkFor_(from.id) }]] });
-  if (cmd === '/links' || cmd === '/link' || text === BTN.links || text === BTN.link) return tgSend_(from.id, linksText_(db, u), kb);
+  if (cmd === '/ids' || text === BTN.ids) return tgSend_(from.id, idsText_(db, u), idsKb_(u));
   return tgSend_(from.id, helpText_(u), kb);
+}
+function missingIds_(db, u) { return studentsOf_(db, u).filter(function (s) { return !s.tg; }); }
+function idsKb_(u) { return { inline_keyboard: [[{ text: '✍️ أدخل معرّفات طلابك', web_app: { url: linkFor_(u.tgId) + '&do=ids' } }]] }; }
+function idsText_(db, u) {
+  var L = studentsOf_(db, u), miss = missingIds_(db, u);
+  if (!L.length) return 'لم تُسند إليك مجموعة بعد.';
+  if (!miss.length) return '✅ معرّفات طلابك كلهم مسجّلة (' + L.length + ' طالبًا). تستطيع تعديلها من التطبيق متى شئت.';
+  return '👥 <b>معرّفات طلابك في تيليجرام</b>\n' + bar_(L.length - miss.length, L.length) + '  ' + (L.length - miss.length) + ' من ' + L.length + '\n\nبقي ' + miss.length + ' طالبًا بلا معرّف. أدخلها من الزر، فبها تراسل طلابك من التطبيق مباشرة، وتظهر في التذكيرات:\n' + miss.slice(0, 15).map(function (s) { return '• ' + h_(s.name); }).join('\n') + (miss.length > 15 ? '\n…' : '');
 }
 function linksText_(db, u) {
   var gs = db.groups.filter(function (g) { return u.role === 'admin' || g.mentor === u.id; });
@@ -299,8 +319,8 @@ function linksText_(db, u) {
 }
 function helpText_(u) {
   var t = '❓ <b>المساعدة</b>\n\n';
-  if (u.role === 'admin') t += '📊 <b>تقرير المجموعات</b>: حال كل مجموعة هذا الأسبوع، ومن تأخر عنه مربيه.\n🔗 <b>روابط تسجيل الطلاب</b>: رابط لكل مجموعة يسجّل به الطالب حسابه بنفسه.\n\nويصلك كل أحد تقرير بداية الأسبوع، وإشعار عن كل لقاء يُسجَّل.';
-  else t += '📅 <b>مواعيد اليوم</b>: لقاءاتك اليوم وغدًا، والطلاب الأحق بالتواصل.\n📊 <b>حصيلة الأسبوع</b>: من تواصلت معهم هذا الأسبوع ومن تأخر.\n🔗 <b>رابط تسجيل طلابي</b>: رابط ترسله لطلابك فيسجّل كل منهم حسابه بنفسه.';
+  if (u.role === 'admin') t += '📊 <b>تقرير المجموعات</b>: حال كل مجموعة هذا الأسبوع، ومن تأخر عنه مربيه.\n📣 <b>رسالة للمربين</b>: تكتب رسالة وتختار إرسالها لكل المربين أو لمربٍّ بعينه، فتصلهم في البوت وفي تنبيهات التطبيق.\n\nويصلك كل أحد تقرير بداية الأسبوع، وإشعار عن كل لقاء يُسجَّل.';
+  else t += '📅 <b>مواعيد اليوم</b>: لقاءاتك اليوم وغدًا، والطلاب الأحق بالتواصل.\n📊 <b>حصيلة الأسبوع</b>: من تواصلت معهم هذا الأسبوع ومن تأخر.\n👥 <b>معرّفات طلابي</b>: كم بقي من طلابك بلا معرّف في تيليجرام، وزر لإدخالها.';
   return t + '\n\nوكل العمل نفسه (تسجيل اللقاءات والخانات والمواعيد) من التطبيق عبر زر «📱 فتح المعايشة».';
 }
 function studentsOf_(db, u) { var gs = db.groups.filter(function (g) { return g.mentor === u.id; }).map(function (g) { return g.id; }); return db.students.filter(function (s) { return gs.indexOf(s.group) >= 0; }); }
@@ -334,35 +354,14 @@ function reportText_(db, now) {
     var L = db.students.filter(function (s) { return s.group === g.id; }), m = db.users.filter(function (x) { return x.id === g.mentor; })[0];
     var met = L.filter(function (s) { return metThisWeek_(s, now); }).length, in14 = L.filter(function (s) { var x = lastContact_(s); return x && now - x <= c.lateDays * DAY; }).length;
     var late = L.filter(function (s) { return sinceDays_(s, now) > c.lateDays; }).length, plan = L.filter(function (s) { return s.next && new Date(s.next).getTime() > now; }).length;
-    var reg = L.filter(function (s) { return s.tgId || s.tg; }).length;
+    var reg = L.filter(function (s) { return s.tg; }).length;
     var r = L.length ? in14 / L.length : 1, h = !L.length ? '⚪️ بلا طلاب' : r >= 0.75 ? '🟢 منتظمة' : r >= 0.4 ? '🟡 تحتاج متابعة' : '🔴 مقصّرة وتحتاج تدخلًا';
     t += '\n<b>' + h_(g.name) + '</b> — ' + h + '\nالمربي: ' + (m ? h_(m.name) + (m.role === 'mentor' ? '' : ' (لم يفعّل حسابه بعد)') : 'لم يُحدَّد') +
-      '\n' + bar_(met, L.length) + '  تواصل مع ' + met + ' من ' + L.length + ' هذا الأسبوع\nمواعيد قادمة: ' + plan + ' · متأخرون: ' + late + ' · سجّلوا معرّفاتهم: ' + reg + '\n';
+      '\n' + bar_(met, L.length) + '  تواصل مع ' + met + ' من ' + L.length + ' هذا الأسبوع\nمواعيد قادمة: ' + plan + ' · متأخرون: ' + late + ' · لهم معرّفات: ' + reg + '\n';
   });
   var pend = db.users.filter(function (u) { return u.role === 'pending'; });
   if (pend.length) t += '\n⏳ <b>طلبات دخول تنتظر موافقتك</b>: ' + pend.map(function (u) { return h_(u.name); }).join('، ');
   return t;
-}
-/* الطالب يفتح رابط مجموعته فيختار اسمه */
-function studentJoin_(db, from, gid, code) {
-  var g = db.groups.filter(function (x) { return x.id === gid; })[0];
-  if (!g || code !== joinCode_(gid)) return tgSend_(from.id, 'هذا الرابط غير صالح. اطلب من مربّيك رابط مجموعتك من جديد.');
-  var mine = db.students.filter(function (x) { return x.tgId === from.id; })[0];
-  if (mine) return tgSend_(from.id, 'أنت مسجّل من قبل باسم <b>' + h_(mine.name) + '</b> في مجموعة ' + h_(groupName_(db, mine.group)) + '. وإن كان في التسجيل خطأ فأخبر مربّيك.');
-  var free = db.students.filter(function (x) { return x.group === gid && !x.tgId; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
-  var rows = [];
-  for (var i = 0; i < free.length; i += 2) rows.push(free.slice(i, i + 2).map(function (x) { return { text: x.name, callback_data: 'me:' + x.id }; }));
-  rows.push([{ text: 'اسمي غير موجود في القائمة', callback_data: 'nome:' + gid }]);
-  tgSend_(from.id, T_(db, 'joinIntro', { 'المجموعة': h_(g.name) }), { inline_keyboard: rows });
-}
-function studentPick_(db, cq, sid) {
-  var from = cq.from, s = db.students.filter(function (x) { return x.id === sid; })[0];
-  if (db.students.some(function (x) { return x.tgId === from.id; })) return 'أنت مسجّل من قبل';
-  if (!s || s.tgId) return 'هذا الاسم مسجّل من قبل. إن كان اسمك فأخبر مربّيك';
-  s.tgId = from.id; if (from.username) s.tg = from.username;
-  tgSend_(from.id, T_(db, 'joinDone', { 'الطالب': h_(s.name), 'المجموعة': h_(groupName_(db, s.group)) }) + (from.username ? '' : '\n\nليس لحسابك اسم مستخدم في تيليجرام، فيحسن أن تضيفه من إعدادات تيليجرام ليسهل على مربّيك مراسلتك.'), { remove_keyboard: true });
-  var m = mentorOf_(db, s); if (m && m.tgId) tgSend_(m.tgId, '✅ سجّل الطالب ' + sName_(s) + ' حسابه في تيليجرام.', null, true);
-  return 'تم';
 }
 function notifyJoin_(db, u, listed) {
   var g = db.groups.filter(function (x) { return x.mentor === u.id; })[0];
@@ -375,14 +374,21 @@ function handleUpdate_(db, up) {
       if (up.message && up.message.from && !up.message.from.is_bot && up.message.chat && up.message.chat.type === 'private') { onMessage_(db, up.message); dirty = true; }
       if (up.callback_query) {
         var cq = up.callback_query, data = String(cq.data || '');
-        var sm = data.match(/^(me|nome):(.+)$/);
-        if (sm) {
-          var res = 'تم';
-          if (sm[1] === 'me') res = studentPick_(db, cq, sm[2]);
-          else { var gg = db.groups.filter(function (x) { return x.id === sm[2]; })[0], mm = gg && db.users.filter(function (x) { return x.id === gg.mentor; })[0]; tgSend_(cq.from.id, 'وصل خبرك إلى مربّيك، وسيضيفك قريبًا إن شاء الله.'); if (mm && mm.tgId) tgSend_(mm.tgId, 'طالب فتح رابط تسجيل مجموعة <b>' + h_(gg.name) + '</b> ولم يجد اسمه في القائمة: ' + h_(tgName_(cq.from)) + (cq.from.username ? ' (@' + h_(cq.from.username) + ')' : '') + '.\nأضفه من التطبيق إن كان من طلابك.'); }
-          tg_('answerCallbackQuery', { callback_query_id: cq.id, text: res });
-          if (res === 'تم') tg_('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
-          dirty = true; return dirty;
+        var bc = data.match(/^bc:(.+)$/);
+        if (bc && adminTgIds_(db).indexOf(cq.from.id) >= 0) {
+          var draft = props_().getProperty('BC_' + cq.from.id) || '', ok2 = 'أُلغيت';
+          if (bc[1] !== 'x' && draft && draft !== '?') {
+            var me2 = userByTg_(db, cq.from.id) || { name: 'مسؤول المسار', id: '' };
+            var to = bc[1] === 'all' ? 'all' : bc[1], n2 = 0;
+            db.notifs.push({ id: uid_('t'), to: to, text: draft, by: me2.name, at: new Date().toISOString(), read: [] });
+            db.users.filter(function (x) { return x.role === 'mentor' && x.tgId && (to === 'all' || x.id === to); }).forEach(function (x) { tgSend_(x.tgId, '📣 <b>رسالة من ' + h_(me2.name) + '</b>\n\n' + h_(draft), openKb_(x.tgId)); n2++; });
+            ok2 = 'أُرسلت إلى ' + n2;
+            tgSend_(cq.from.id, '✅ أُرسلت الرسالة إلى ' + n2 + ' ' + (n2 === 1 ? 'مربٍّ' : 'مربين') + '، وتظهر لهم أيضًا في تنبيهات التطبيق.');
+          }
+          props_().deleteProperty('BC_' + cq.from.id);
+          tg_('answerCallbackQuery', { callback_query_id: cq.id, text: ok2 });
+          tg_('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
+          return true;
         }
         var m = data.match(/^(ok|no):(.+)$/), done = false;
         if (m && adminTgIds_(db).indexOf(cq.from.id) >= 0) {
@@ -455,6 +461,7 @@ function reminders_(db, now) {
     var five = L.slice(0, c.weekGoal), late = L.filter(function (s) { return sinceDays_(s, now) > c.lateDays; });
     var t = T_(db, 'weekly', { 'الهدف': five.length, 'الاسم': h_(u.name) }) + '\n' + five.map(function (s, i) { return (i + 1) + '. ' + sLine_(s, now); }).join('\n');
     if (late.length) t += '\n\n🔴 <b>لم يُتواصل معهم منذ أكثر من ' + c.lateDays + ' يومًا</b> (' + late.length + ')\n' + late.map(function (s) { return '• ' + sLine_(s, now); }).join('\n');
+    var miss = missingIds_(db, u); if (miss.length) t += '\n\n👥 بقي ' + miss.length + ' من طلابك بلا معرّف في تيليجرام، فأكملها من زر «معرّفات طلابي».';
     tgSend_(u.tgId, t, openKb_(u.tgId)); u._w = wk; dirty = true;
   });
   if (c.adminReport && today.dow === Number(c.weeklyDow) && today.h >= Number(c.weeklyHour) && db._aw !== wk && db.groups.length) { adminTgIds_(db).forEach(function (a) { tgSend_(a, reportText_(db, now - 1), openKb_(a)); }); db._aw = wk; dirty = true; }
