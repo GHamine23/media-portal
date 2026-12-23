@@ -181,7 +181,8 @@ function adminHome() {
   const title = pre ? 'هل المسارات جاهزة للأسبوع الأول؟' : 'هل تعمل المسارات هذا الأسبوع؟';
   let lead = pre ? `يبدأ الفصل ${rel(s0)}، ${gDay(s0)}. ` : '';
   lead += ok.length === D.tracks.length ? 'كل المسارات وضعت أنشطة ' + (pre ? 'للأسبوع الأول.' : 'لهذا الأسبوع.') :
-    (ok.length ? `${ok.length === 1 ? 'مسار واحد' : ok.length === 2 ? 'مساران' : ok.length + ' مسارات'} ${ok.length === 2 ? 'وضعا' : ok.length > 2 ? 'وضعت' : 'وضع'} أنشطة ${pre ? 'للأسبوع الأول' : 'لهذا الأسبوع'}` : 'لم يضع أي مسار أنشطة بعد') +
+    !ok.length ? `لم يضع أي مسار أنشطة ${pre ? 'للأسبوع الأول' : 'لهذا الأسبوع'} بعد.` :
+    `${ok.length === 1 ? 'مسار واحد' : ok.length === 2 ? 'مساران' : ok.length + ' مسارات'} ${ok.length === 2 ? 'وضعا' : ok.length > 2 ? 'وضعت' : 'وضع'} أنشطة ${pre ? 'للأسبوع الأول' : 'لهذا الأسبوع'}` +
     (none.length ? `، ولم يضع ${none.map(x => '<b>' + esc(x[0].name) + '</b>').join(' و')} شيئًا بعد.` : '.');
   const anim = HOME_ANIM; HOME_ANIM = false;
   const att = attention(ws), we = add(HB.ws, 6);

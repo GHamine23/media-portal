@@ -52,7 +52,10 @@ def demo(outp, fonts_dir, sem2):
     shim = rd(os.path.join(ROOT, 'v6', 'gas', 'shim.js'))
     ext = rd(os.path.join(A, 'test', 'shim_ext.js'))
     gs = rd(os.path.join(A, 'server', 'Code.gs'))
-    sem = rd(sem2) if sem2 and os.path.exists(sem2) else '{}'
+    # بلا ملف: جدول جذور من بيانات الاختبار، حتى تُفحص الصفحات وهي ممتلئة لا فارغة
+    sem2 = sem2 or os.path.join(A, 'test', 'fixtures', 'sem2_judhoor.json')
+    sem = rd(sem2) if os.path.exists(sem2) else '{}'
+    if sem.lstrip().startswith('['): sem = '{"judhoor":' + sem + '}'
     bundle = ('<script>' + shim.replace('</script', '<\\/script') + '</script>\n<script>' + ext + '</script>\n'
               '<script>window.GAS_SRC=' + json.dumps(gs, ensure_ascii=False).replace('</', '<\\/') + ';window.SEM2=' + sem + ';</script>\n'
               '<script>' + rd(os.path.join(A, 'web', 'demo.js')) + '</script>')
