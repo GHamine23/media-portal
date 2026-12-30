@@ -885,6 +885,7 @@ html.net-busy body::before{content:'';position:fixed;top:0;inset-inline:0;height
   .sectab i{position:absolute;top:3px;inset-inline-end:8px;min-width:17px;height:17px;font-size:11px;padding:0 4px}
 }
 .secgrid .card-h,.kpis+.card .card-h{flex-wrap:wrap;row-gap:4px}
+@media (max-width:760px){.card-h:has(>h3+.xs:not(:empty)):has(>.btn){flex-wrap:wrap;row-gap:6px}.card-h:has(>.btn)>h3+.xs:not(:empty){flex-basis:100%;order:1}.card-h:has(>h3+.xs:not(:empty))>.btn{order:2}}  /* الجوال: زر الترويسة ينزل سطرًا بدل أن يعتصر الوصف كلمةً كلمة */
 .stbl .plus,.mday .plus{white-space:nowrap;flex-shrink:0;min-width:max-content;line-height:1.5}
 
 /* الأحداث الممتدة: لون واحد لكل حدث على أيامه كلها */
